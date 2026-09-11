@@ -2,6 +2,16 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { colors, radius, spacing, typography } from '../../constants/theme';
 import Text from './Text';
 
+type ButtonProps = {
+  label?: any;
+  onPress?: any;
+  variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
+  disabled?: boolean;
+  loading?: boolean;
+  style?: any;
+  icon?: any;
+};
+
 export default function Button({
   label,
   onPress,
@@ -10,7 +20,7 @@ export default function Button({
   loading = false,
   style,
   icon,
-}) {
+}: ButtonProps) {
   const isDisabled = disabled || loading;
   return (
     <Pressable

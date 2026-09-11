@@ -35,10 +35,26 @@ export default function More() {
         </View>
 
         <View style={styles.actions}>
-          <Button label="Profile" variant="secondary" onPress={() => {}} />
-          <Button label="Notifications" variant="secondary" onPress={() => {}} />
-          <Button label="Voice settings" variant="secondary" onPress={() => {}} />
-          <Button label="Privacy" variant="secondary" onPress={() => {}} />
+          <Button
+            label="Profile"
+            variant="secondary"
+            onPress={() => router.push('/settings/profile')}
+          />
+          <Button
+            label="Notifications"
+            variant="secondary"
+            onPress={() => router.push('/settings/notifications')}
+          />
+          <Button
+            label="Voice settings"
+            variant="secondary"
+            onPress={() => router.push('/settings/voice')}
+          />
+          <Button
+            label="Privacy"
+            variant="secondary"
+            onPress={() => router.push('/settings/privacy')}
+          />
           <Button label="Log out" variant="danger" onPress={onLogOut} />
         </View>
       </View>

@@ -1,13 +1,30 @@
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Screen from '../../components/ui/Screen';
 import Text from '../../components/ui/Text';
 import Card from '../../components/ui/Card';
+import Button from '../../components/ui/Button';
 import { useAuth } from '../../providers/AuthProvider';
-import { completeTask, deleteTask, getTasks } from '../../services/tasks';
-import { addDays, endOfDay, formatTime, startOfDay } from '../../lib/date';
-import { colors, spacing } from '../../constants/theme';
+import { completeTask, deleteTask, getTasks, updateTask } from '../../services/tasks';
+import {
+  addDays,
+  endOfDay,
+  formatDateTime,
+  formatDateTimeInput,
+  formatTime,
+  parseDateTime,
+  startOfDay,
+} from '../../lib/date';
+import { colors, radius, spacing } from '../../constants/theme';
 
 function groupTasks(tasks) {
   const todayStart = startOfDay();
@@ -38,6 +55,10 @@ function groupTasks(tasks) {
 export default function Tasks() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
+  const [selected, setSelected] = useState(null);
+  const [editing, setEditing] = useState(false);
+  const [draftTitle, setDraftTitle] = useState('');
+  const [draftDue, setDraftDue] = useState('');
 
   const tasksQuery = useQuery({
     queryKey: ['tasks'],
@@ -51,15 +72,75 @@ export default function Tasks() {
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ['tasks'] });
 
+  const close = () => {
+    setSelected(null);
+    setEditing(false);
+  };
+
   const completeMutation = useMutation({
-    mutationFn: (id) => completeTask(id),
-    onSuccess: invalidate,
+    mutationFn: async (id) => {
+      const { error } = await completeTask(id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      invalidate();
+      close();
+    },
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id) => deleteTask(id),
-    onSuccess: invalidate,
+    mutationFn: async (id) => {
+      const { error } = await deleteTask(id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      invalidate();
+      close();
+    },
   });
+
+  const updateMutation = useMutation({
+    mutationFn: async ({ id, updates }) => {
+      const { error } = await updateTask(id, updates);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      invalidate();
+      close();
+    },
+  });
+
+  const snoozeMutation = useMutation({
+    mutationFn: async (task) => {
+      const base = task.due_at ? new Date(task.due_at) : new Date();
+      const next = addDays(base, 1);
+      const { error } = await updateTask(task.id, { due_at: next.toISOString() });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      invalidate();
+      close();
+    },
+  });
+
+  const openTask = (task) => {
+    setSelected(task);
+    setEditing(false);
+    setDraftTitle(task.title ?? '');
+    setDraftDue(task.due_at ? formatDateTimeInput(new Date(task.due_at)) : '');
+  };
+
+  const onSave = () => {
+    if (!selected) return;
+    const trimmed = draftTitle.trim();
+    if (!trimmed) return;
+    const parsed = parseDateTime(draftDue);
+    if (draftDue.trim() && !parsed) return;
+    updateMutation.mutate({
+      id: selected.id,
+      updates: { title: trimmed, due_at: parsed ? parsed.toISOString() : null },
+    });
+  };
 
   const groups = groupTasks(tasksQuery.data ?? []);
 
@@ -81,7 +162,11 @@ export default function Tasks() {
                 </Text>
                 <View style={styles.list}>
                   {items.map((task) => (
-                    <Card key={task.id} style={styles.item}>
+                    <Card
+                      key={task.id}
+                      style={styles.item}
+                      onPress={() => openTask(task)}
+                    >
                       <View style={styles.itemMain}>
                         <Text
                           variant="body"
@@ -96,24 +181,14 @@ export default function Tasks() {
                         ) : null}
                       </View>
 
-                      <View style={styles.actions}>
-                        <Pressable
-                          onPress={() => completeMutation.mutate(task.id)}
-                          style={styles.action}
-                        >
-                          <Text variant="caption" color={colors.success}>
-                            Complete
-                          </Text>
-                        </Pressable>
-                        <Pressable
-                          onPress={() => deleteMutation.mutate(task.id)}
-                          style={styles.action}
-                        >
-                          <Text variant="caption" color={colors.danger}>
-                            Delete
-                          </Text>
-                        </Pressable>
-                      </View>
+                      <Pressable
+                        onPress={() => completeMutation.mutate(task.id)}
+                        style={styles.action}
+                      >
+                        <Text variant="caption" color={colors.success}>
+                          Complete
+                        </Text>
+                      </Pressable>
                     </Card>
                   ))}
                 </View>
@@ -128,6 +203,106 @@ export default function Tasks() {
           </Text>
         ) : null}
       </ScrollView>
+
+      <Modal
+        visible={!!selected}
+        transparent
+        animationType="slide"
+        onRequestClose={close}
+      >
+        <Pressable style={styles.backdrop} onPress={close}>
+          <Pressable style={styles.sheet} onPress={() => {}}>
+            {selected ? (
+              <>
+                <Text variant="heading">
+                  {selected.status === 'completed' ? 'Completed task' : 'Task'}
+                </Text>
+
+                {editing ? (
+                  <>
+                    <Text variant="label" style={styles.fieldLabel}>
+                      Title
+                    </Text>
+                    <TextInput
+                      style={styles.input}
+                      value={draftTitle}
+                      onChangeText={setDraftTitle}
+                      placeholder="Task title"
+                      placeholderTextColor={colors.textMuted}
+                    />
+
+                    <Text variant="label" style={styles.fieldLabel}>
+                      Due (YYYY-MM-DD HH:MM)
+                    </Text>
+                    <TextInput
+                      style={styles.input}
+                      value={draftDue}
+                      onChangeText={setDraftDue}
+                      placeholder="2026-01-31 09:00"
+                      placeholderTextColor={colors.textMuted}
+                      autoCapitalize="none"
+                    />
+
+                    <Button
+                      label="Save"
+                      onPress={onSave}
+                      loading={updateMutation.isPending}
+                      disabled={!draftTitle.trim()}
+                      style={styles.sheetButton}
+                    />
+                    <Button
+                      label="Cancel"
+                      variant="ghost"
+                      onPress={() => setEditing(false)}
+                    />
+                  </>
+                ) : (
+                  <>
+                    <Text variant="body" style={styles.detailTitle}>
+                      {selected.title}
+                    </Text>
+                    <Text variant="caption" color={colors.textMuted}>
+                      {selected.due_at ? formatDateTime(selected.due_at) : 'No due date'}
+                    </Text>
+                    <Text
+                      variant="caption"
+                      color={colors.textMuted}
+                      style={styles.detailStatus}
+                    >
+                      {selected.status === 'completed' ? 'Completed' : 'Open'}
+                    </Text>
+
+                    <Button
+                      label="Complete"
+                      onPress={() => completeMutation.mutate(selected.id)}
+                      loading={completeMutation.isPending}
+                      style={styles.sheetButton}
+                    />
+                    <Button
+                      label="Edit"
+                      variant="secondary"
+                      onPress={() => setEditing(true)}
+                    />
+                    <Button
+                      label="Snooze 1 day"
+                      variant="secondary"
+                      onPress={() => snoozeMutation.mutate(selected)}
+                      loading={snoozeMutation.isPending}
+                    />
+                    <Button
+                      label="Delete"
+                      variant="danger"
+                      onPress={() => deleteMutation.mutate(selected.id)}
+                      loading={deleteMutation.isPending}
+                    />
+                    <Button label="Close" variant="ghost" onPress={close} />
+                  </>
+                )}
+              </>
+            ) : null}
+          </Pressable>
+        </Pressable>
+      </Modal>
     </Screen>
   );
 }
@@ -163,14 +338,45 @@ const styles = StyleSheet.create({
     textDecorationLine: 'line-through',
     color: colors.textMuted,
   },
-  actions: {
-    flexDirection: 'row',
-    gap: spacing.md,
-  },
   action: {
     paddingVertical: spacing.xs,
   },
   empty: {
     marginTop: spacing.xl,
+  },
+  backdrop: {
+    flex: 1,
+    backgroundColor: colors.overlay,
+    justifyContent: 'flex-end',
+  },
+  sheet: {
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: radius.lg,
+    borderTopRightRadius: radius.lg,
+    padding: spacing.lg,
+    paddingBottom: spacing.xl,
+  },
+  fieldLabel: {
+    marginTop: spacing.md,
+    marginBottom: spacing.xs,
+  },
+  input: {
+    height: 52,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.neutralBorder,
+    backgroundColor: colors.neutralSoft,
+    color: colors.text,
+    paddingHorizontal: spacing.md,
+  },
+  sheetButton: {
+    marginTop: spacing.lg,
+  },
+  detailTitle: {
+    marginTop: spacing.sm,
+  },
+  detailStatus: {
+    marginTop: spacing.xs,
+    marginBottom: spacing.sm,
   },
 });

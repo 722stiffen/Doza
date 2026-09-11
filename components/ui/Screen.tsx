@@ -2,7 +2,19 @@ import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, spacing } from '../../constants/theme';
 
-export default function Screen({ children, style, padded = true, edges = ['top', 'bottom'] }) {
+type ScreenProps = {
+  children?: any;
+  style?: any;
+  padded?: boolean;
+  edges?: ('top' | 'bottom' | 'left' | 'right')[];
+};
+
+export default function Screen({
+  children,
+  style,
+  padded = true,
+  edges = ['top', 'bottom'],
+}: ScreenProps) {
   return (
     <SafeAreaView style={styles.safe} edges={edges}>
       <View style={[styles.inner, padded && styles.padded, style]}>{children}</View>

@@ -46,6 +46,13 @@ function RootNavigator() {
       <Stack.Screen name="index" />
       <Stack.Screen name="(auth)" />
       <Stack.Screen name="(tabs)" />
+      <Stack.Screen name="events" />
+      <Stack.Screen name="notes" />
+      <Stack.Screen name="list/[id]" />
+      <Stack.Screen name="settings/profile" />
+      <Stack.Screen name="settings/notifications" />
+      <Stack.Screen name="settings/voice" />
+      <Stack.Screen name="settings/privacy" />
     </Stack>
   );
 }
