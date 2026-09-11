@@ -55,7 +55,7 @@ export default function Register() {
         <View style={styles.header}>
           <Text variant="heading">Create your account</Text>
           <Text variant="body" color={colors.textMuted} style={styles.sub}>
-            KAYA keeps your tasks, lists and notes in one place.
+            Doza keeps your tasks, lists and notes in one place.
           </Text>
         </View>
 

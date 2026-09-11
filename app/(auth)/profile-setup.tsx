@@ -55,7 +55,7 @@ export default function ProfileSetup() {
       <View style={styles.header}>
         <Text variant="heading">Set up your profile</Text>
         <Text variant="body" color={colors.textMuted} style={styles.sub}>
-          KAYA uses your timezone to schedule reminders correctly.
+          Doza uses your timezone to schedule reminders correctly.
         </Text>
       </View>
 

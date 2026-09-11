@@ -1,15 +1,13 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { colors, radius, spacing } from '../../constants/theme';
+import PressableScale from './PressableScale';
 
-export default function Card({ children, onPress, style }) {
+export default function Card({ children, onPress = undefined, style }) {
   if (onPress) {
     return (
-      <Pressable
-        onPress={onPress}
-        style={({ pressed }) => [styles.card, pressed && styles.pressed, style]}
-      >
+      <PressableScale onPress={onPress} style={[styles.card, style]}>
         {children}
-      </Pressable>
+      </PressableScale>
     );
   }
   return <View style={[styles.card, style]}>{children}</View>;
@@ -22,8 +20,5 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.neutralBorder,
     padding: spacing.md,
-  },
-  pressed: {
-    opacity: 0.85,
   },
 });

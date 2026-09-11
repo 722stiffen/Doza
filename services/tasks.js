@@ -3,7 +3,7 @@ import { supabase } from '../lib/supabase';
 export const createTask = (task) => supabase.from('tasks').insert(task).select().single();
 
 export const getTasks = () =>
-  supabase.from('tasks').select('*').order('due_at', { ascending: true, nullsFirst: false });
+  supabase.from('tasks').select('*').order('due_at', { ascending: true });
 
 export const getTasksForRange = (startIso, endIso) =>
   supabase

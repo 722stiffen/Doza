@@ -39,7 +39,7 @@ export default function Login() {
         <View style={styles.header}>
           <Text variant="heading">Welcome back</Text>
           <Text variant="body" color={colors.textMuted} style={styles.sub}>
-            Sign in to continue to KAYA.
+            Sign in to continue to Doza.
           </Text>
         </View>
 

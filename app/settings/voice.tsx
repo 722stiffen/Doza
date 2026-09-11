@@ -46,7 +46,7 @@ export default function VoiceSettings() {
           Voice settings
         </Text>
         <Text variant="caption" style={styles.sub}>
-          Controls how KAYA captures and saves what you say.
+          Controls how Doza captures and saves what you say.
         </Text>
 
         <View style={styles.list}>

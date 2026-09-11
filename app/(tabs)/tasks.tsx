@@ -15,6 +15,8 @@ import Card from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
 import { useAuth } from '../../providers/AuthProvider';
 import { completeTask, deleteTask, getTasks, updateTask } from '../../services/tasks';
+import { getEvents } from '../../services/events';
+import { getReminders } from '../../services/reminders';
 import {
   addDays,
   endOfDay,
@@ -70,7 +72,31 @@ export default function Tasks() {
     enabled: !!user,
   });
 
-  const invalidate = () => queryClient.invalidateQueries({ queryKey: ['tasks'] });
+  const eventsQuery = useQuery({
+    queryKey: ['events'],
+    queryFn: async () => {
+      const { data, error } = await getEvents();
+      if (error) throw error;
+      return data ?? [];
+    },
+    enabled: !!user,
+  });
+
+  const remindersQuery = useQuery({
+    queryKey: ['reminders'],
+    queryFn: async () => {
+      const { data, error } = await getReminders();
+      if (error) throw error;
+      return data ?? [];
+    },
+    enabled: !!user,
+  });
+
+  const invalidate = () => {
+    queryClient.invalidateQueries({ queryKey: ['tasks'] });
+    queryClient.invalidateQueries({ queryKey: ['events'] });
+    queryClient.invalidateQueries({ queryKey: ['reminders'] });
+  };
 
   const close = () => {
     setSelected(null);
@@ -100,7 +126,7 @@ export default function Tasks() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: async ({ id, updates }) => {
+    mutationFn: async ({ id, updates }: { id: string; updates: Record<string, unknown> }) => {
       const { error } = await updateTask(id, updates);
       if (error) throw error;
     },
@@ -111,7 +137,7 @@ export default function Tasks() {
   });
 
   const snoozeMutation = useMutation({
-    mutationFn: async (task) => {
+    mutationFn: async (task: { id: string; due_at: string | null }) => {
       const base = task.due_at ? new Date(task.due_at) : new Date();
       const next = addDays(base, 1);
       const { error } = await updateTask(task.id, { due_at: next.toISOString() });
@@ -143,6 +169,11 @@ export default function Tasks() {
   };
 
   const groups = groupTasks(tasksQuery.data ?? []);
+  const events = eventsQuery.data ?? [];
+  const reminders = remindersQuery.data ?? [];
+  const isLoading = tasksQuery.isLoading || eventsQuery.isLoading || remindersQuery.isLoading;
+  const isEmpty =
+    (tasksQuery.data ?? []).length === 0 && events.length === 0 && reminders.length === 0;
 
   return (
     <Screen padded={false}>
@@ -151,7 +182,7 @@ export default function Tasks() {
           Tasks
         </Text>
 
-        {tasksQuery.isLoading ? (
+        {isLoading ? (
           <ActivityIndicator color={colors.accent} style={styles.loading} />
         ) : (
           Object.entries(groups).map(([label, items]) =>
@@ -197,9 +228,54 @@ export default function Tasks() {
           )
         )}
 
-        {!tasksQuery.isLoading && (tasksQuery.data ?? []).length === 0 ? (
+        {events.length ? (
+          <View style={styles.group}>
+            <Text variant="label" color={colors.textMuted}>
+              UPCOMING EVENTS
+            </Text>
+            <View style={styles.list}>
+              {events.map((event) => (
+                <Card key={`event-${event.id}`} style={styles.item}>
+                  <View style={styles.itemMain}>
+                    <Text variant="body">{event.title}</Text>
+                    <Text variant="caption" color={colors.textMuted}>
+                      {formatDateTime(event.starts_at)}
+                    </Text>
+                  </View>
+                </Card>
+              ))}
+            </View>
+          </View>
+        ) : null}
+
+        {reminders.length ? (
+          <View style={styles.group}>
+            <Text variant="label" color={colors.textMuted}>
+              REMINDERS
+            </Text>
+            <View style={styles.list}>
+              {reminders.map((reminder) => (
+                <Card key={`reminder-${reminder.id}`} style={styles.item}>
+                  <View style={styles.itemMain}>
+                    <Text variant="body">{reminder.title}</Text>
+                    <Text variant="caption" color={colors.textMuted}>
+                      {formatDateTime(reminder.remind_at)}
+                    </Text>
+                  </View>
+                </Card>
+              ))}
+            </View>
+          </View>
+        ) : null}
+
+        {tasksQuery.isError || eventsQuery.isError || remindersQuery.isError ? (
+          <Text variant="body" color={colors.danger} style={styles.empty}>
+            {(tasksQuery.error ?? eventsQuery.error ?? remindersQuery.error)?.message ??
+              'Could not load your items.'}
+          </Text>
+        ) : !isLoading && isEmpty ? (
           <Text variant="body" color={colors.textMuted} style={styles.empty}>
-            No tasks yet.
+            Nothing saved yet.
           </Text>
         ) : null}
       </ScrollView>

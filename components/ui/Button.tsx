@@ -1,6 +1,7 @@
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { colors, radius, spacing, typography } from '../../constants/theme';
 import Text from './Text';
+import PressableScale from './PressableScale';
 
 type ButtonProps = {
   label?: any;
@@ -23,16 +24,10 @@ export default function Button({
 }: ButtonProps) {
   const isDisabled = disabled || loading;
   return (
-    <Pressable
+    <PressableScale
       onPress={onPress}
       disabled={isDisabled}
-      style={({ pressed }) => [
-        styles.base,
-        styles[variant],
-        pressed && !isDisabled && styles.pressed,
-        isDisabled && styles.disabled,
-        style,
-      ]}
+      style={[styles.base, styles[variant], isDisabled && styles.disabled, style]}
     >
       {loading ? (
         <ActivityIndicator color={variant === 'primary' ? colors.text : colors.accent} />
@@ -44,7 +39,7 @@ export default function Button({
           </Text>
         </View>
       )}
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -76,9 +71,6 @@ const styles = StyleSheet.create({
   },
   danger: {
     backgroundColor: colors.danger,
-  },
-  pressed: {
-    opacity: 0.8,
   },
   disabled: {
     opacity: 0.5,

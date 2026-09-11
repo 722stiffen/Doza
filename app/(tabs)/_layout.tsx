@@ -1,14 +1,16 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Tabs } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import PressableScale from '../../components/ui/PressableScale';
 import { colors, radius, spacing } from '../../constants/theme';
 
 function MicButton({ onPress }) {
   return (
-    <Pressable onPress={onPress} style={styles.micWrap}>
+    <PressableScale onPress={onPress} style={styles.micWrap}>
       <View style={styles.micInner}>
-        <View style={styles.micDot} />
+        <Ionicons name="mic" size={26} color={colors.text} />
       </View>
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -28,14 +30,22 @@ export default function TabsLayout() {
         name="index"
         options={{
           title: 'Home',
-          tabBarIcon: ({ color }) => <TabDot color={color} />,
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons name={focused ? 'home' : 'home-outline'} size={24} color={color} />
+          ),
         }}
       />
       <Tabs.Screen
         name="tasks"
         options={{
           title: 'Tasks',
-          tabBarIcon: ({ color }) => <TabDot color={color} />,
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons
+              name={focused ? 'checkmark-circle' : 'checkmark-circle-outline'}
+              size={24}
+              color={color}
+            />
+          ),
         }}
       />
       <Tabs.Screen
@@ -49,22 +59,26 @@ export default function TabsLayout() {
         name="lists"
         options={{
           title: 'Lists',
-          tabBarIcon: ({ color }) => <TabDot color={color} />,
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons name={focused ? 'list' : 'list-outline'} size={24} color={color} />
+          ),
         }}
       />
       <Tabs.Screen
         name="more"
         options={{
           title: 'More',
-          tabBarIcon: ({ color }) => <TabDot color={color} />,
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons
+              name={focused ? 'ellipsis-horizontal-circle' : 'ellipsis-horizontal-circle-outline'}
+              size={24}
+              color={color}
+            />
+          ),
         }}
       />
     </Tabs>
   );
-}
-
-function TabDot({ color }) {
-  return <View style={[styles.dot, { backgroundColor: color }]} />;
 }
 
 const styles = StyleSheet.create({
@@ -77,11 +91,6 @@ const styles = StyleSheet.create({
   },
   tabLabel: {
     fontSize: 11,
-  },
-  dot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
   },
   micWrap: {
     top: -18,
@@ -98,11 +107,5 @@ const styles = StyleSheet.create({
     borderWidth: 4,
     borderColor: colors.neutral,
     elevation: 6,
-  },
-  micDot: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    backgroundColor: colors.text,
   },
 });

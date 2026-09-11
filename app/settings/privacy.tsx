@@ -21,7 +21,7 @@ export default function PrivacySettings() {
         <View style={styles.section}>
           <Text variant="label">Your data</Text>
           <Text variant="body" color={colors.textMuted} style={styles.body}>
-            Tasks, events, reminders, lists and notes are stored in your own KAYA account and
+            Tasks, events, reminders, lists and notes are stored in your own Doza account and
             are readable only by you. Row level security enforces this at the database.
           </Text>
         </View>

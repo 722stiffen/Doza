@@ -12,10 +12,10 @@ export default function Welcome() {
     <Screen style={styles.container}>
       <View style={styles.hero}>
         <Text variant="title" style={styles.brand}>
-          KAYA
+          Doza
         </Text>
         <Text variant="heading" style={styles.tagline}>
-          Speak it. KAYA sorts it.
+          Speak it. Doza sorts it.
         </Text>
         <Text variant="body" color={colors.textMuted} style={styles.subtitle}>
           Turn your voice into tasks, events, lists and notes — instantly.

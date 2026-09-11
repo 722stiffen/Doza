@@ -1,11 +1,15 @@
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import Screen from '../../components/ui/Screen';
 import Text from '../../components/ui/Text';
 import Card from '../../components/ui/Card';
+import EmptyState from '../../components/ui/EmptyState';
+import PressableScale from '../../components/ui/PressableScale';
 import { useAuth } from '../../providers/AuthProvider';
 import { getTasksForRange } from '../../services/tasks';
+import { getEvents } from '../../services/events';
 import { getReminders } from '../../services/reminders';
 import {
   endOfDay,
@@ -22,6 +26,8 @@ export default function Home() {
 
   const todayStart = startOfDay().toISOString();
   const todayEnd = endOfDay().toISOString();
+  const todayStartMs = new Date(todayStart).getTime();
+  const todayEndMs = new Date(todayEnd).getTime();
 
   const tasksQuery = useQuery({
     queryKey: ['tasks', 'today', todayStart],
@@ -29,6 +35,19 @@ export default function Home() {
       const { data, error } = await getTasksForRange(todayStart, todayEnd);
       if (error) throw error;
       return data ?? [];
+    },
+    enabled: !!user,
+  });
+
+  const eventsQuery = useQuery({
+    queryKey: ['events', 'today', todayStart],
+    queryFn: async () => {
+      const { data, error } = await getEvents();
+      if (error) throw error;
+      return (data ?? []).filter((event) => {
+        const starts = new Date(event.starts_at).getTime();
+        return starts >= todayStartMs && starts <= todayEndMs;
+      });
     },
     enabled: !!user,
   });
@@ -43,8 +62,9 @@ export default function Home() {
     enabled: !!user,
   });
 
-  const isLoading = tasksQuery.isLoading || remindersQuery.isLoading;
+  const isLoading = tasksQuery.isLoading || eventsQuery.isLoading || remindersQuery.isLoading;
   const tasks = tasksQuery.data ?? [];
+  const events = eventsQuery.data ?? [];
   const reminders = remindersQuery.data ?? [];
 
   return (
@@ -59,28 +79,37 @@ export default function Home() {
           </Text>
         </View>
 
-        <Pressable style={styles.mic} onPress={() => router.push('/speak')}>
-          <View style={styles.micInner}>
-            <View style={styles.micDot} />
-          </View>
-          <Text variant="label" color={colors.textMuted} style={styles.micLabel}>
-            Tap to speak
-          </Text>
-        </Pressable>
+        <View style={styles.quickRow}>
+          <PressableScale style={styles.quickCard} onPress={() => router.push('/day')}>
+            <Ionicons name="sunny-outline" size={20} color={colors.accent} />
+            <Text variant="label" style={styles.quickLabel}>
+              My Day
+            </Text>
+          </PressableScale>
+        </View>
 
         <View style={styles.section}>
           <Text variant="heading">Today</Text>
 
           {isLoading ? (
             <ActivityIndicator color={colors.accent} style={styles.loading} />
-          ) : tasks.length === 0 && reminders.length === 0 ? (
-            <Card style={styles.empty}>
-              <Text variant="body" color={colors.textMuted}>
-                Nothing scheduled. Tap the microphone to add something.
-              </Text>
-            </Card>
+          ) : tasks.length === 0 && events.length === 0 && reminders.length === 0 ? (
+            <EmptyState
+              icon="calendar-outline"
+              title="Nothing scheduled"
+              message="Tap the microphone to add something."
+              style={styles.empty}
+            />
           ) : (
             <View style={styles.list}>
+              {events.map((event) => (
+                <Card key={`event-${event.id}`} style={styles.item}>
+                  <Text variant="body">{event.title}</Text>
+                  <Text variant="caption" color={colors.textMuted}>
+                    Event · {formatTime(event.starts_at)}
+                  </Text>
+                </Card>
+              ))}
               {tasks.map((task) => (
                 <Card key={`task-${task.id}`} style={styles.item}>
                   <Text variant="body">{task.title}</Text>
@@ -118,26 +147,25 @@ const styles = StyleSheet.create({
   greeting: {
     marginTop: spacing.xs,
   },
-  mic: {
+  quickRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginTop: spacing.lg,
+  },
+  quickCard: {
+    flex: 1,
+    flexDirection: 'row',
     alignItems: 'center',
-    marginTop: spacing.xl,
+    gap: spacing.sm,
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.neutralBorder,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.md,
   },
-  micInner: {
-    width: 96,
-    height: 96,
-    borderRadius: 48,
-    backgroundColor: colors.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  micDot: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: colors.text,
-  },
-  micLabel: {
-    marginTop: spacing.sm,
+  quickLabel: {
+    marginLeft: spacing.xs,
   },
   section: {
     marginTop: spacing.xl,
