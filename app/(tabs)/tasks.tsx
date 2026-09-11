@@ -28,31 +28,71 @@ import {
 } from '../../lib/date';
 import { colors, radius, spacing } from '../../constants/theme';
 
-function groupTasks(tasks) {
-  const todayStart = startOfDay();
-  const todayEnd = endOfDay();
-  const tomorrowStart = startOfDay(addDays(new Date(), 1));
-  const tomorrowEnd = endOfDay(addDays(new Date(), 1));
+const GROUP_ORDER = [
+  'Overdue',
+  'Today',
+  'Tomorrow',
+  'This week',
+  'Next week',
+  'This month',
+  'Later',
+  'Someday',
+];
 
-  const groups = { Today: [], Tomorrow: [], Upcoming: [], Someday: [] };
+function groupItems(items) {
+  const now = new Date();
+  const todayStart = startOfDay(now);
+  const todayEnd = endOfDay(now);
+  const tomorrowEnd = endOfDay(addDays(now, 1));
 
-  for (const task of tasks) {
-    if (!task.due_at) {
-      groups.Someday.push(task);
+  // Week starts on Monday.
+  const weekdayIndex = (now.getDay() + 6) % 7; // 0 = Monday, 6 = Sunday
+  const thisWeekEnd = endOfDay(addDays(now, 6 - weekdayIndex));
+  const nextWeekStart = startOfDay(addDays(thisWeekEnd, 1));
+  const nextWeekEnd = endOfDay(addDays(nextWeekStart, 6));
+  const thisMonthEnd = endOfDay(new Date(now.getFullYear(), now.getMonth() + 1, 0));
+
+  const groups = {
+    Overdue: [],
+    Today: [],
+    Tomorrow: [],
+    'This week': [],
+    'Next week': [],
+    'This month': [],
+    Later: [],
+    Someday: [],
+  };
+
+  for (const item of items) {
+    if (!item.at) {
+      groups.Someday.push(item);
       continue;
     }
-    const due = new Date(task.due_at);
-    if (due >= todayStart && due <= todayEnd) {
-      groups.Today.push(task);
-    } else if (due >= tomorrowStart && due <= tomorrowEnd) {
-      groups.Tomorrow.push(task);
+
+    const at = new Date(item.at);
+
+    // Only tasks can be overdue; past events/reminders just fall into Today.
+    if (item.kind === 'task' && at < todayStart) {
+      groups.Overdue.push(item);
+    } else if (at <= todayEnd) {
+      groups.Today.push(item);
+    } else if (at <= tomorrowEnd) {
+      groups.Tomorrow.push(item);
+    } else if (at <= thisWeekEnd) {
+      groups['This week'].push(item);
+    } else if (at <= nextWeekEnd) {
+      groups['Next week'].push(item);
+    } else if (at <= thisMonthEnd) {
+      groups['This month'].push(item);
     } else {
-      groups.Upcoming.push(task);
+      groups.Later.push(item);
     }
   }
 
   return groups;
 }
+
+const KIND_LABEL = { task: 'Task', event: 'Event', reminder: 'Reminder' };
 
 export default function Tasks() {
   const { user } = useAuth();
@@ -168,12 +208,36 @@ export default function Tasks() {
     });
   };
 
-  const groups = groupTasks(tasksQuery.data ?? []);
-  const events = eventsQuery.data ?? [];
-  const reminders = remindersQuery.data ?? [];
+  const items = [
+    ...(tasksQuery.data ?? []).map((task) => ({
+      key: `task-${task.id}`,
+      id: task.id,
+      kind: 'task',
+      title: task.title,
+      at: task.due_at,
+      status: task.status,
+    })),
+    ...(eventsQuery.data ?? []).map((event) => ({
+      key: `event-${event.id}`,
+      id: event.id,
+      kind: 'event',
+      title: event.title,
+      at: event.starts_at,
+      status: null,
+    })),
+    ...(remindersQuery.data ?? []).map((reminder) => ({
+      key: `reminder-${reminder.id}`,
+      id: reminder.id,
+      kind: 'reminder',
+      title: reminder.title,
+      at: reminder.remind_at,
+      status: null,
+    })),
+  ];
+
+  const groups = groupItems(items);
   const isLoading = tasksQuery.isLoading || eventsQuery.isLoading || remindersQuery.isLoading;
-  const isEmpty =
-    (tasksQuery.data ?? []).length === 0 && events.length === 0 && reminders.length === 0;
+  const isEmpty = items.length === 0;
 
   return (
     <Screen padded={false}>
@@ -185,88 +249,52 @@ export default function Tasks() {
         {isLoading ? (
           <ActivityIndicator color={colors.accent} style={styles.loading} />
         ) : (
-          Object.entries(groups).map(([label, items]) =>
-            items.length === 0 ? null : (
+          GROUP_ORDER.map((label) => {
+            const entries = groups[label] ?? [];
+            if (entries.length === 0) return null;
+            return (
               <View key={label} style={styles.group}>
                 <Text variant="label" color={colors.textMuted}>
                   {label.toUpperCase()}
                 </Text>
                 <View style={styles.list}>
-                  {items.map((task) => (
+                  {entries.map((item) => (
                     <Card
-                      key={task.id}
+                      key={item.key}
                       style={styles.item}
-                      onPress={() => openTask(task)}
+                      onPress={item.kind === 'task' ? () => openTask(item) : undefined}
                     >
                       <View style={styles.itemMain}>
                         <Text
                           variant="body"
-                          style={task.status === 'completed' ? styles.done : undefined}
+                          style={item.status === 'completed' ? styles.done : undefined}
                         >
-                          {task.title}
+                          {item.title}
                         </Text>
-                        {task.due_at ? (
-                          <Text variant="caption" color={colors.textMuted}>
-                            {formatTime(task.due_at)}
-                          </Text>
-                        ) : null}
+                        <Text variant="caption" color={colors.textMuted}>
+                          {item.at
+                            ? `${KIND_LABEL[item.kind]} · ${formatDateTime(item.at)}`
+                            : KIND_LABEL[item.kind]}
+                        </Text>
                       </View>
 
-                      <Pressable
-                        onPress={() => completeMutation.mutate(task.id)}
-                        style={styles.action}
-                      >
-                        <Text variant="caption" color={colors.success}>
-                          Complete
-                        </Text>
-                      </Pressable>
+                      {item.kind === 'task' ? (
+                        <Pressable
+                          onPress={() => completeMutation.mutate(item.id)}
+                          style={styles.action}
+                        >
+                          <Text variant="caption" color={colors.success}>
+                            Complete
+                          </Text>
+                        </Pressable>
+                      ) : null}
                     </Card>
                   ))}
                 </View>
               </View>
-            )
-          )
+            );
+          })
         )}
-
-        {events.length ? (
-          <View style={styles.group}>
-            <Text variant="label" color={colors.textMuted}>
-              UPCOMING EVENTS
-            </Text>
-            <View style={styles.list}>
-              {events.map((event) => (
-                <Card key={`event-${event.id}`} style={styles.item}>
-                  <View style={styles.itemMain}>
-                    <Text variant="body">{event.title}</Text>
-                    <Text variant="caption" color={colors.textMuted}>
-                      {formatDateTime(event.starts_at)}
-                    </Text>
-                  </View>
-                </Card>
-              ))}
-            </View>
-          </View>
-        ) : null}
-
-        {reminders.length ? (
-          <View style={styles.group}>
-            <Text variant="label" color={colors.textMuted}>
-              REMINDERS
-            </Text>
-            <View style={styles.list}>
-              {reminders.map((reminder) => (
-                <Card key={`reminder-${reminder.id}`} style={styles.item}>
-                  <View style={styles.itemMain}>
-                    <Text variant="body">{reminder.title}</Text>
-                    <Text variant="caption" color={colors.textMuted}>
-                      {formatDateTime(reminder.remind_at)}
-                    </Text>
-                  </View>
-                </Card>
-              ))}
-            </View>
-          </View>
-        ) : null}
 
         {tasksQuery.isError || eventsQuery.isError || remindersQuery.isError ? (
           <Text variant="body" color={colors.danger} style={styles.empty}>
