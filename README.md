@@ -1,7 +1,5 @@
 # Doza
 
-> **Say it. Doza it.**
-
 Doza is a voice-first productivity mobile app that turns natural speech into organized actions such as tasks, reminders, events, shopping items, and notes.
 
 Instead of typing everything manually, users can simply say what they need to do and let Doza organize it for them.
@@ -213,8 +211,6 @@ Doza is built around a simple idea:
 **Typing is sometimes the hardest part of getting something done.**
 
 Instead of opening an app, finding the right screen, and typing everything manually, Doza lets users simply say what they need.
-
-**Say it. Doza it.**
 
 ## 📄 License
 
