@@ -3,6 +3,7 @@
     "name": "doza",
     "slug": "doza",
     "version": "1.0.0",
+    "scheme": "doza",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
