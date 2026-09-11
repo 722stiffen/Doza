@@ -15,6 +15,9 @@ export const getItems = (listId) =>
     .eq('list_id', listId)
     .order('created_at', { ascending: true });
 
+export const getAllItems = () =>
+  supabase.from('shopping_items').select('*').order('created_at', { ascending: true });
+
 export const createItem = (item) =>
   supabase.from('shopping_items').insert(item).select().single();
 

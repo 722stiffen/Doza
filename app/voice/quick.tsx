@@ -169,6 +169,10 @@ export default function QuickCapture() {
         </View>
 
         <View style={styles.center}>
+          <Text variant="heading" style={styles.heading}>
+            {busy ? 'Understanding…' : listening ? 'Listening…' : 'Speak to Doza'}
+          </Text>
+
           <MicButton
             listening={listening}
             busy={busy}
@@ -179,10 +183,10 @@ export default function QuickCapture() {
 
           <Text variant="body" color={colors.textMuted} style={styles.hint}>
             {busy
-              ? 'Saving…'
+              ? 'One moment.'
               : listening
-                ? transcript || 'Listening…'
-                : 'Say a single item — it saves instantly.'}
+                ? transcript || 'Go ahead — I am listening.'
+                : 'Tap the mic and say a single item — it saves instantly.'}
           </Text>
 
           {error ? (
@@ -193,12 +197,6 @@ export default function QuickCapture() {
         </View>
 
         <View style={styles.actions}>
-          <Button
-            label={listening ? 'Stop' : 'Start listening'}
-            variant="secondary"
-            onPress={onMicPress}
-            disabled={busy}
-          />
           <Button label="Cancel" variant="ghost" onPress={close} />
         </View>
       </View>
@@ -225,6 +223,10 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  heading: {
+    textAlign: 'center',
+    marginBottom: spacing.md,
   },
   mic: {
     marginBottom: spacing.lg,

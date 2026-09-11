@@ -94,6 +94,38 @@ function groupItems(items) {
 
 const KIND_LABEL = { task: 'Task', event: 'Event', reminder: 'Reminder' };
 
+const KIND_ACCENT = {
+  task: colors.accent,
+  event: colors.warning,
+  reminder: colors.success,
+};
+
+function adviceFor(item) {
+  if (!item.at) return 'No date set — pick this up whenever.';
+
+  const mins = Math.round((new Date(item.at).getTime() - Date.now()) / 60000);
+  const abs = Math.abs(mins);
+  const rel =
+    abs < 60
+      ? `${abs} min`
+      : abs < 1440
+        ? `${Math.round(abs / 60)} h`
+        : `${Math.round(abs / 1440)} d`;
+  const when = mins < 0 ? `${rel} ago` : `in ${rel}`;
+
+  if (item.kind === 'task') {
+    if (mins < 0) return `Overdue by ${rel}. Reschedule or complete it.`;
+    return `Due ${when}.`;
+  }
+  if (item.kind === 'event') {
+    if (mins < 0) return `Started ${rel} ago.`;
+    if (abs < 120) return `Starts ${when} — leave a little early.`;
+    return `Starts ${when}.`;
+  }
+  if (mins < 0) return `Was due ${rel} ago.`;
+  return `Reminder ${when}.`;
+}
+
 export default function Tasks() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -136,6 +168,7 @@ export default function Tasks() {
     queryClient.invalidateQueries({ queryKey: ['tasks'] });
     queryClient.invalidateQueries({ queryKey: ['events'] });
     queryClient.invalidateQueries({ queryKey: ['reminders'] });
+    queryClient.invalidateQueries({ queryKey: ['streak'] });
   };
 
   const close = () => {
@@ -189,11 +222,11 @@ export default function Tasks() {
     },
   });
 
-  const openTask = (task) => {
-    setSelected(task);
+  const openItem = (item) => {
+    setSelected(item);
     setEditing(false);
-    setDraftTitle(task.title ?? '');
-    setDraftDue(task.due_at ? formatDateTimeInput(new Date(task.due_at)) : '');
+    setDraftTitle(item.title ?? '');
+    setDraftDue(item.at ? formatDateTimeInput(new Date(item.at)) : '');
   };
 
   const onSave = () => {
@@ -215,6 +248,7 @@ export default function Tasks() {
       kind: 'task',
       title: task.title,
       at: task.due_at,
+      due_at: task.due_at,
       status: task.status,
     })),
     ...(eventsQuery.data ?? []).map((event) => ({
@@ -239,6 +273,13 @@ export default function Tasks() {
   const isLoading = tasksQuery.isLoading || eventsQuery.isLoading || remindersQuery.isLoading;
   const isEmpty = items.length === 0;
 
+  const stats = [
+    { kind: 'task', label: KIND_LABEL.task, value: tasksQuery.data?.length ?? 0 },
+    { kind: 'event', label: KIND_LABEL.event, value: eventsQuery.data?.length ?? 0 },
+    { kind: 'reminder', label: KIND_LABEL.reminder, value: remindersQuery.data?.length ?? 0 },
+  ];
+  const statsMax = Math.max(1, ...stats.map((s) => s.value));
+
   return (
     <Screen padded={false}>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
@@ -248,8 +289,37 @@ export default function Tasks() {
 
         {isLoading ? (
           <ActivityIndicator color={colors.accent} style={styles.loading} />
+        ) : isEmpty ? (
+          <Text variant="body" color={colors.textMuted} style={styles.empty}>
+            Nothing saved yet. Add a task, event or reminder to see it here.
+          </Text>
         ) : (
-          GROUP_ORDER.map((label) => {
+          <>
+          <View style={styles.stats}>
+            {stats.map((stat) => (
+              <View key={stat.kind} style={styles.statRow}>
+                <Text variant="caption" color={colors.textMuted} style={styles.statLabel}>
+                  {stat.label}
+                </Text>
+                <View style={styles.statTrack}>
+                  <View
+                    style={[
+                      styles.statBar,
+                      {
+                        width: `${Math.round((stat.value / statsMax) * 100)}%`,
+                        backgroundColor: KIND_ACCENT[stat.kind],
+                      },
+                    ]}
+                  />
+                </View>
+                <Text variant="caption" style={styles.statValue}>
+                  {stat.value}
+                </Text>
+              </View>
+            ))}
+          </View>
+
+          {GROUP_ORDER.map((label) => {
             const entries = groups[label] ?? [];
             if (entries.length === 0) return null;
             return (
@@ -258,11 +328,13 @@ export default function Tasks() {
                   {label.toUpperCase()}
                 </Text>
                 <View style={styles.list}>
-                  {entries.map((item) => (
+                  {entries.map((item, index) => (
                     <Card
                       key={item.key}
                       style={styles.item}
-                      onPress={item.kind === 'task' ? () => openTask(item) : undefined}
+                      accent={KIND_ACCENT[item.kind]}
+                      index={index}
+                      onPress={() => openItem(item)}
                     >
                       <View style={styles.itemMain}>
                         <Text
@@ -275,6 +347,9 @@ export default function Tasks() {
                           {item.at
                             ? `${KIND_LABEL[item.kind]} · ${formatDateTime(item.at)}`
                             : KIND_LABEL[item.kind]}
+                        </Text>
+                        <Text variant="caption" color={KIND_ACCENT[item.kind]}>
+                          {adviceFor(item)}
                         </Text>
                       </View>
 
@@ -293,7 +368,8 @@ export default function Tasks() {
                 </View>
               </View>
             );
-          })
+          })}
+          </>
         )}
 
         {tasksQuery.isError || eventsQuery.isError || remindersQuery.isError ? (
@@ -319,10 +395,14 @@ export default function Tasks() {
             {selected ? (
               <>
                 <Text variant="heading">
-                  {selected.status === 'completed' ? 'Completed task' : 'Task'}
+                  {selected.kind === 'task'
+                    ? selected.status === 'completed'
+                      ? 'Completed task'
+                      : 'Task'
+                    : KIND_LABEL[selected.kind]}
                 </Text>
 
-                {editing ? (
+                {selected.kind === 'task' && editing ? (
                   <>
                     <Text variant="label" style={styles.fieldLabel}>
                       Title
@@ -366,40 +446,49 @@ export default function Tasks() {
                       {selected.title}
                     </Text>
                     <Text variant="caption" color={colors.textMuted}>
-                      {selected.due_at ? formatDateTime(selected.due_at) : 'No due date'}
+                      {selected.at ? formatDateTime(selected.at) : 'No date set'}
                     </Text>
                     <Text
                       variant="caption"
                       color={colors.textMuted}
                       style={styles.detailStatus}
                     >
-                      {selected.status === 'completed' ? 'Completed' : 'Open'}
+                      {adviceFor(selected)}
                     </Text>
 
+                    {selected.kind === 'task' ? (
+                      <>
+                        <Button
+                          label="Complete"
+                          onPress={() => completeMutation.mutate(selected.id)}
+                          loading={completeMutation.isPending}
+                          style={styles.sheetButton}
+                        />
+                        <Button
+                          label="Edit"
+                          variant="secondary"
+                          onPress={() => setEditing(true)}
+                        />
+                        <Button
+                          label="Snooze 1 day"
+                          variant="secondary"
+                          onPress={() => snoozeMutation.mutate(selected)}
+                          loading={snoozeMutation.isPending}
+                        />
+                        <Button
+                          label="Delete"
+                          variant="danger"
+                          onPress={() => deleteMutation.mutate(selected.id)}
+                          loading={deleteMutation.isPending}
+                        />
+                      </>
+                    ) : null}
                     <Button
-                      label="Complete"
-                      onPress={() => completeMutation.mutate(selected.id)}
-                      loading={completeMutation.isPending}
-                      style={styles.sheetButton}
+                      label="Close"
+                      variant="ghost"
+                      onPress={close}
+                      style={selected.kind === 'task' ? undefined : styles.sheetButton}
                     />
-                    <Button
-                      label="Edit"
-                      variant="secondary"
-                      onPress={() => setEditing(true)}
-                    />
-                    <Button
-                      label="Snooze 1 day"
-                      variant="secondary"
-                      onPress={() => snoozeMutation.mutate(selected)}
-                      loading={snoozeMutation.isPending}
-                    />
-                    <Button
-                      label="Delete"
-                      variant="danger"
-                      onPress={() => deleteMutation.mutate(selected.id)}
-                      loading={deleteMutation.isPending}
-                    />
-                    <Button label="Close" variant="ghost" onPress={close} />
                   </>
                 )}
               </>
@@ -421,6 +510,37 @@ const styles = StyleSheet.create({
   },
   loading: {
     marginTop: spacing.xl,
+  },
+  stats: {
+    marginTop: spacing.lg,
+    gap: spacing.xs,
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.neutralBorder,
+    padding: spacing.md,
+  },
+  statRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  statLabel: {
+    width: 72,
+  },
+  statTrack: {
+    flex: 1,
+    height: 8,
+    borderRadius: radius.pill,
+    backgroundColor: colors.neutralSoft,
+    overflow: 'hidden',
+  },
+  statBar: {
+    height: 8,
+    borderRadius: radius.pill,
+  },
+  statValue: {
+    width: 28,
+    textAlign: 'right',
   },
   group: {
     marginTop: spacing.lg,

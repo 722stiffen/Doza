@@ -22,13 +22,13 @@ function toLocale(language) {
 
 export default function Speak() {
   const router = useRouter();
-  const [listening, setListening] = useState(false);
-  const [starting, setStarting] = useState(false);
+  const [status, setStatus] = useState('idle');
   const [transcript, setTranscript] = useState('');
   const [error, setError] = useState(null);
 
   const controller = useRef(null);
   const finalTranscript = useRef('');
+  const transcriptRef = useRef('');
   const locale = useRef('en-US');
 
   useEffect(() => {
@@ -39,62 +39,18 @@ export default function Speak() {
 
   useEffect(() => () => controller.current?.abort(), []);
 
-  const stopListening = useCallback(() => {
-    controller.current?.stop();
+  // The mic is the only primary action. Tapping it while listening ends the
+  // capture and hands the transcript to the processing screen — there is no
+  // separate "Stop" or "Continue" button doing the same job.
+  const finish = useCallback(() => {
     controller.current = null;
-    setListening(false);
-  }, []);
+    const text = (finalTranscript.current || transcriptRef.current).trim();
 
-  const startListening = useCallback(async () => {
-    setError(null);
-    setTranscript('');
-    finalTranscript.current = '';
-
-    if (!speechAvailable) {
-      setError('Voice input is not configured. Add EXPO_PUBLIC_WIT_TOKEN to .env and restart.');
-      return;
-    }
-
-    setStarting(true);
-    let permission = await getSpeechPermission();
-    if (!permission.granted) permission = await requestSpeechPermission();
-    if (!permission.granted) {
-      setStarting(false);
-      setError('Microphone or speech permission was denied.');
-      return;
-    }
-
-    controller.current = startSpeech({
-      lang: locale.current,
-      onResult: (text, isFinal) => {
-        setTranscript(text);
-        if (isFinal && text.trim()) finalTranscript.current = text.trim();
-      },
-      onEnd: () => setListening(false),
-      onError: (speechError) => {
-        setError(speechError.message);
-        setListening(false);
-      },
-    });
-    setStarting(false);
-    setListening(true);
-  }, []);
-
-  const onMicPress = useCallback(() => {
-    if (listening) stopListening();
-    else startListening();
-  }, [listening, startListening, stopListening]);
-
-  const onContinue = useCallback(() => {
-    const text = (finalTranscript.current || transcript).trim();
     if (!text) {
-      setError('Nothing was captured yet. Keep talking, then tap Continue.');
+      setStatus('idle');
+      setError('Nothing was captured. Tap the mic and try again.');
       return;
     }
-
-    controller.current?.abort();
-    controller.current = null;
-    setListening(false);
 
     setVoiceSession({
       transcript: text,
@@ -102,25 +58,75 @@ export default function Speak() {
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     });
     router.push('/voice/processing');
-  }, [router, transcript]);
+  }, [router]);
+
+  const startListening = useCallback(async () => {
+    setError(null);
+    setTranscript('');
+    finalTranscript.current = '';
+    transcriptRef.current = '';
+
+    if (!speechAvailable) {
+      setError('Voice input is not configured. Add EXPO_PUBLIC_WIT_TOKEN to .env and restart.');
+      return;
+    }
+
+    let permission = await getSpeechPermission();
+    if (!permission.granted) permission = await requestSpeechPermission();
+    if (!permission.granted) {
+      setError('Microphone or speech permission was denied.');
+      return;
+    }
+
+    controller.current = startSpeech({
+      lang: locale.current,
+      onResult: (text, isFinal) => {
+        transcriptRef.current = text;
+        setTranscript(text);
+        if (isFinal && text.trim()) finalTranscript.current = text.trim();
+      },
+      onEnd: finish,
+      onError: (speechError) => {
+        controller.current = null;
+        setStatus('idle');
+        setError(speechError.message);
+      },
+    });
+    setStatus('listening');
+  }, [finish]);
+
+  const onMicPress = useCallback(() => {
+    if (status === 'listening') controller.current?.stop();
+    else if (status === 'idle') startListening();
+  }, [startListening, status]);
+
+  const cancel = useCallback(() => {
+    controller.current?.abort();
+    controller.current = null;
+    finalTranscript.current = '';
+    transcriptRef.current = '';
+    setTranscript('');
+    setStatus('idle');
+    setError(null);
+  }, []);
+
+  const listening = status === 'listening';
 
   return (
     <Screen style={styles.container}>
       <View style={styles.center}>
-        <Text variant="heading">Speak to Doza</Text>
+        <Text variant="heading">{listening ? 'Listening…' : 'Speak to Doza'}</Text>
         <Text variant="body" color={colors.textMuted} style={styles.sub}>
-          {listening
-            ? transcript || 'Listening…'
-            : 'Tap the microphone and say what you need.'}
+          {listening ? transcript || 'Listening…' : 'Tap the mic and tell me what you need.'}
         </Text>
 
-        <MicButton
-          listening={listening}
-          busy={starting}
-          onPress={onMicPress}
-          disabled={starting}
-          style={styles.mic}
-        />
+        <MicButton listening={listening} onPress={onMicPress} style={styles.mic} />
+
+        <Text variant="caption" color={colors.textMuted} style={styles.hint}>
+          {listening
+            ? 'Tap the mic again when you are done.'
+            : 'Try: "Remind me to call Mom tomorrow at 3."'}
+        </Text>
 
         {error ? (
           <Text variant="caption" color={colors.danger} style={styles.error}>
@@ -130,18 +136,7 @@ export default function Speak() {
       </View>
 
       <View style={styles.actions}>
-        <Button
-          label={listening ? 'Stop' : 'Start listening'}
-          variant="secondary"
-          onPress={onMicPress}
-          disabled={starting}
-        />
-        <Button
-          label="Continue"
-          onPress={onContinue}
-          disabled={!transcript}
-          style={styles.continue}
-        />
+        <Button label="Cancel" variant="ghost" onPress={cancel} />
       </View>
     </Screen>
   );
@@ -165,6 +160,11 @@ const styles = StyleSheet.create({
   mic: {
     marginTop: spacing.xl,
   },
+  hint: {
+    marginTop: spacing.lg,
+    textAlign: 'center',
+    paddingHorizontal: spacing.lg,
+  },
   error: {
     marginTop: spacing.md,
     textAlign: 'center',
@@ -172,8 +172,5 @@ const styles = StyleSheet.create({
   },
   actions: {
     gap: spacing.sm,
-  },
-  continue: {
-    marginTop: spacing.xs,
   },
 });

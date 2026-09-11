@@ -34,7 +34,11 @@ export default function ListDetail() {
     enabled: !!user && !!id,
   });
 
-  const invalidate = () => queryClient.invalidateQueries({ queryKey: ['items', id] });
+  const invalidate = () => {
+    queryClient.invalidateQueries({ queryKey: ['items', id] });
+    queryClient.invalidateQueries({ queryKey: ['shopping-items'] });
+    queryClient.invalidateQueries({ queryKey: ['streak'] });
+  };
 
   const addMutation = useMutation({
     mutationFn: (item) => createItem(item),

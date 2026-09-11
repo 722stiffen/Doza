@@ -2,7 +2,7 @@ import { createTask } from './tasks';
 import { createEvent } from './events';
 import { createNote } from './notes';
 import { createItem, createList, getLists } from './lists';
-import { createReminder } from './reminders';
+import { createReminder, updateReminder } from './reminders';
 import { scheduleReminder } from '../lib/notifications';
 
 export function combine(date, time) {
@@ -39,13 +39,17 @@ export async function saveAction(action, userId, context = {}) {
     case 'reminder': {
       const at = combine(action.date, action.time);
       if (!at) return new Error('A reminder needs a date or time.');
-      const { error } = await createReminder({
+      const { data, error } = await createReminder({
         user_id: userId,
         title: action.title,
         remind_at: at.toISOString(),
       });
       if (error) return error;
-      await scheduleReminder(at, action.title);
+      // Keep the notification id so the row can be cancelled or rescheduled.
+      const notificationId = await scheduleReminder(at, action.title);
+      if (notificationId) {
+        await updateReminder(data.id, { notification_id: notificationId });
+      }
       return null;
     }
     case 'note': {

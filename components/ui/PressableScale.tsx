@@ -25,6 +25,7 @@ export default function PressableScale({
   hitSlop,
 }: PressableScaleProps) {
   const scale = useRef(new Animated.Value(1)).current;
+  const opacity = useRef(new Animated.Value(1)).current;
 
   const handlePressIn = () => {
     Animated.spring(scale, {
@@ -32,6 +33,11 @@ export default function PressableScale({
       useNativeDriver: true,
       speed: 50,
       bounciness: 4,
+    }).start();
+    Animated.timing(opacity, {
+      toValue: 0.85,
+      duration: 90,
+      useNativeDriver: true,
     }).start();
   };
 
@@ -41,6 +47,11 @@ export default function PressableScale({
       useNativeDriver: true,
       speed: 40,
       bounciness: 8,
+    }).start();
+    Animated.timing(opacity, {
+      toValue: 1,
+      duration: 140,
+      useNativeDriver: true,
     }).start();
   };
 
@@ -53,7 +64,7 @@ export default function PressableScale({
       disabled={disabled}
       accessibilityLabel={accessibilityLabel}
       hitSlop={hitSlop}
-      style={[style, { transform: [{ scale }] }]}
+      style={[style, { transform: [{ scale }], opacity }]}
     >
       {children}
     </AnimatedPressable>
