@@ -17,7 +17,7 @@ function RootNavigator() {
     if (isLoading) return;
 
     const inAuthGroup = segments[0] === '(auth)';
-    const onProfileSetup = segments[1] === 'profile-setup';
+    const onProfileSetup = (segments as string[])[1] === 'profile-setup';
     const onIndex = !segments[0];
 
     if (!session && !inAuthGroup) {

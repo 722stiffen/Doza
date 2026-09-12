@@ -41,7 +41,11 @@ export default function ListDetail() {
   };
 
   const addMutation = useMutation({
-    mutationFn: (item) => createItem(item),
+    mutationFn: async (item: any) => {
+      const { error } = await createItem(item);
+      if (error) throw error;
+      return null;
+    },
     onSuccess: () => {
       invalidate();
       setDraft(null);
@@ -49,12 +53,20 @@ export default function ListDetail() {
   });
 
   const toggleMutation = useMutation({
-    mutationFn: ({ itemId, checked }) => updateItem(itemId, { checked }),
+    mutationFn: async ({ itemId, checked }: any) => {
+      const { error } = await updateItem(itemId, { checked });
+      if (error) throw error;
+      return null;
+    },
     onSuccess: invalidate,
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (itemId) => deleteItem(itemId),
+    mutationFn: async (itemId: any) => {
+      const { error } = await deleteItem(itemId);
+      if (error) throw error;
+      return null;
+    },
     onSuccess: invalidate,
   });
 

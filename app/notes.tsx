@@ -35,8 +35,13 @@ export default function Notes() {
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ['notes'] });
 
   const saveMutation = useMutation({
-    mutationFn: ({ id, body }) =>
-      id ? updateNote(id, { body }) : createNote({ user_id: user.id, body }),
+    mutationFn: async ({ id, body }: any) => {
+      const { error } = id
+        ? await updateNote(id, { body })
+        : await createNote({ user_id: user.id, body });
+      if (error) throw error;
+      return null;
+    },
     onSuccess: () => {
       invalidate();
       setDraft(null);
@@ -44,7 +49,11 @@ export default function Notes() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id) => deleteNote(id),
+    mutationFn: async (id: any) => {
+      const { error } = await deleteNote(id);
+      if (error) throw error;
+      return null;
+    },
     onSuccess: () => {
       invalidate();
       setDraft(null);

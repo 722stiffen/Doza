@@ -39,7 +39,11 @@ export default function ProfileSettings() {
   }, [profileQuery.data]);
 
   const saveMutation = useMutation({
-    mutationFn: (updates) => updateProfile(user.id, updates),
+    mutationFn: async (updates: any) => {
+      const { error } = await updateProfile(user.id, updates);
+      if (error) throw error;
+      return null;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['profile', user?.id] });
       setNotice('Saved.');
@@ -59,7 +63,7 @@ export default function ProfileSettings() {
         ) : (
           <>
             <Text variant="caption" color={colors.textMuted} style={styles.email}>
-              {user?.email}
+              {profileQuery.data?.display_name?.trim() || 'Add your name'}
             </Text>
 
             <Text variant="label" style={styles.label}>

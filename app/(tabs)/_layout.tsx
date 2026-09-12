@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import PressableScale from '../../components/ui/PressableScale';
 import { colors, radius, spacing } from '../../constants/theme';
 
-function MicButton({ onPress }) {
+function MicButton({ onPress }: any) {
   return (
     <PressableScale onPress={onPress} style={styles.micWrap}>
       <View style={styles.micInner}>

@@ -6,7 +6,7 @@ import PressableScale from './PressableScale';
 export default function Card({
   children,
   onPress = undefined,
-  style,
+  style = undefined,
   accent = undefined,
   index = 0,
 }) {

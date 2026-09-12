@@ -1,15 +1,33 @@
 import { Alert, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
 import Screen from '../../components/ui/Screen';
 import Text from '../../components/ui/Text';
 import Button from '../../components/ui/Button';
 import { useAuth } from '../../providers/AuthProvider';
 import { signOut } from '../../services/auth';
+import { getProfile } from '../../services/profiles';
 import { colors, spacing } from '../../constants/theme';
 
 export default function More() {
   const router = useRouter();
   const { user } = useAuth();
+
+  const profileQuery = useQuery({
+    queryKey: ['profile', user?.id],
+    queryFn: async () => {
+      const { data, error } = await getProfile(user.id);
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!user?.id,
+  });
+
+  /** Name only — the email address is never shown in the UI. */
+  const displayName =
+    profileQuery.data?.display_name?.trim() ||
+    user?.user_metadata?.full_name?.trim() ||
+    'Doza user';
 
   const onLogOut = async () => {
     const { error } = await signOut();
@@ -28,10 +46,7 @@ export default function More() {
         </Text>
 
         <View style={styles.profile}>
-          <Text variant="label">{user?.email ?? 'Signed out'}</Text>
-          <Text variant="caption" color={colors.textMuted} style={styles.muted}>
-            {user?.user_metadata?.full_name ?? 'No display name'}
-          </Text>
+          <Text variant="heading">{displayName}</Text>
         </View>
 
         <View style={styles.actions}>
@@ -72,9 +87,6 @@ const styles = StyleSheet.create({
   },
   profile: {
     marginTop: spacing.xl,
-  },
-  muted: {
-    marginTop: spacing.xs,
   },
   actions: {
     marginTop: spacing.xl,

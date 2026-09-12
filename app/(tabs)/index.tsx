@@ -40,11 +40,14 @@ function relativeLabel(iso) {
   return `in ${Math.round(mins / 1440)} d`;
 }
 
+/** First name only — never falls back to the email address. */
 function firstName(profile, user) {
-  const full = profile?.full_name?.trim();
+  const full =
+    profile?.display_name?.trim() ||
+    user?.user_metadata?.full_name?.trim() ||
+    '';
   if (full) return full.split(/\s+/)[0];
-  const email = user?.email ?? '';
-  return email ? email.split('@')[0] : 'there';
+  return 'there';
 }
 
 function dayVibe(count) {
@@ -191,7 +194,7 @@ export default function Home() {
   };
 
   const snoozeMutation = useMutation({
-    mutationFn: async (item) => {
+    mutationFn: async (item: any) => {
       if (!item.at) return null;
       const at = new Date(new Date(item.at).getTime() + SNOOZE_MINUTES * 60000).toISOString();
       if (item.kind === 'task') return updateTask(item.id, { due_at: at });
@@ -203,7 +206,7 @@ export default function Home() {
   });
 
   const doneMutation = useMutation({
-    mutationFn: async (item) => {
+    mutationFn: async (item: any) => {
       if (item.kind === 'task') return completeTask(item.id);
       if (item.kind === 'reminder') return deleteReminder(item.id);
       return deleteEvent(item.id);
@@ -347,7 +350,7 @@ export default function Home() {
                     onPress={row.onPress}
                     style={({ pressed }) => [styles.glanceRow, pressed && styles.glanceRowPressed]}
                   >
-                    <Ionicons name={row.icon} size={20} color={colors.accent} />
+                    <Ionicons name={row.icon as any} size={20} color={colors.accent} />
                     <Text variant="body" style={styles.glanceLabel}>
                       {row.label}
                     </Text>

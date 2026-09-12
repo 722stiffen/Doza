@@ -45,7 +45,11 @@ export default function Events() {
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ['events'] });
 
   const createMutation = useMutation({
-    mutationFn: (event) => createEvent(event),
+    mutationFn: async (event: any) => {
+      const { data, error: mutationError } = await createEvent(event);
+      if (mutationError) throw mutationError;
+      return data;
+    },
     onSuccess: () => {
       invalidate();
       setDraft(null);
@@ -55,7 +59,11 @@ export default function Events() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id) => deleteEvent(id),
+    mutationFn: async (id: any) => {
+      const { error: mutationError } = await deleteEvent(id);
+      if (mutationError) throw mutationError;
+      return null;
+    },
     onSuccess: invalidate,
   });
 
