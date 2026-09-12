@@ -17,6 +17,7 @@ import { getAllItems } from '../../services/lists';
 import { getProfile } from '../../services/profiles';
 import { activityWindowStart, buildStreak, getActivitySince } from '../../services/streaks';
 import { endOfDay, formatHeaderDate, formatTime, greeting, startOfDay } from '../../lib/date';
+import { readableText } from '../../lib/text';
 import { colors, radius, spacing } from '../../constants/theme';
 
 const KIND_ACCENT = {
@@ -299,7 +300,7 @@ export default function Home() {
                 {next ? (
                   <>
                     <Text variant="heading" style={styles.focusTitle}>
-                      {next.title}
+                      {readableText(next.title, 'Untitled')}
                     </Text>
                     <Text variant="caption" color={colors.textMuted} style={styles.focusMeta}>
                       {formatTime(next.at)} · {relativeLabel(next.at)}

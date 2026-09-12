@@ -20,9 +20,16 @@ function toLocale(language) {
   return language.includes('-') ? language : `${language}-${language.toUpperCase()}`;
 }
 
+/** What to say when a capture ended without usable words. */
+const END_MESSAGE = {
+  nospeech: "I didn't hear anything. Tap the mic and speak up.",
+  timeout: 'That ran long, so I stopped. Tap the mic and try again.',
+  empty: 'Nothing was captured. Tap the mic and try again.',
+};
+
 export default function Speak() {
   const router = useRouter();
-  const [status, setStatus] = useState('idle');
+  const [status, setStatus] = useState('idle'); // idle | listening | transcribing
   const [transcript, setTranscript] = useState('');
   const [error, setError] = useState(null);
 
@@ -30,6 +37,7 @@ export default function Speak() {
   const finalTranscript = useRef('');
   const transcriptRef = useRef('');
   const locale = useRef('en-US');
+  const aborted = useRef(false);
 
   useEffect(() => {
     getPrefs(PREF_KEYS.voice).then((stored) => {
@@ -39,18 +47,10 @@ export default function Speak() {
 
   useEffect(() => () => controller.current?.abort(), []);
 
-  // The mic is the only primary action. Tapping it while listening ends the
-  // capture and hands the transcript to the processing screen — there is no
-  // separate "Stop" or "Continue" button doing the same job.
-  const finish = useCallback(() => {
-    controller.current = null;
+  /** Hand the finished transcript to the processing screen. */
+  const submit = useCallback(() => {
     const text = (finalTranscript.current || transcriptRef.current).trim();
-
-    if (!text) {
-      setStatus('idle');
-      setError('Nothing was captured. Tap the mic and try again.');
-      return;
-    }
+    if (!text) return false;
 
     setVoiceSession({
       transcript: text,
@@ -58,13 +58,37 @@ export default function Speak() {
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     });
     router.push('/voice/processing');
+    return true;
   }, [router]);
+
+  /**
+   * The capture ended by itself — the user went quiet, never started, or hit
+   * the ceiling. Move on automatically instead of waiting for a Stop tap.
+   */
+  const onCaptureEnd = useCallback(
+    (reason) => {
+      controller.current = null;
+
+      if (aborted.current || reason === 'abort') {
+        aborted.current = false;
+        setStatus('idle');
+        return;
+      }
+
+      if (submit()) return;
+
+      setStatus('idle');
+      setError(END_MESSAGE[reason] ?? END_MESSAGE.empty);
+    },
+    [submit]
+  );
 
   const startListening = useCallback(async () => {
     setError(null);
     setTranscript('');
     finalTranscript.current = '';
     transcriptRef.current = '';
+    aborted.current = false;
 
     if (!speechAvailable) {
       setError('Voice input is not configured. Add EXPO_PUBLIC_WIT_TOKEN to .env and restart.');
@@ -78,6 +102,7 @@ export default function Speak() {
       return;
     }
 
+    setStatus('listening');
     controller.current = startSpeech({
       lang: locale.current,
       onResult: (text, isFinal) => {
@@ -85,22 +110,29 @@ export default function Speak() {
         setTranscript(text);
         if (isFinal && text.trim()) finalTranscript.current = text.trim();
       },
-      onEnd: finish,
+      onProcessing: () => setStatus('transcribing'),
+      onEnd: onCaptureEnd,
       onError: (speechError) => {
         controller.current = null;
+        aborted.current = false;
         setStatus('idle');
         setError(speechError.message);
       },
     });
-    setStatus('listening');
-  }, [finish]);
+  }, [onCaptureEnd]);
 
+  // Tapping the mic starts a capture, or ends one early if you are done.
   const onMicPress = useCallback(() => {
-    if (status === 'listening') controller.current?.stop();
-    else if (status === 'idle') startListening();
+    if (status === 'listening') {
+      setStatus('transcribing');
+      controller.current?.stop();
+    } else if (status === 'idle') {
+      startListening();
+    }
   }, [startListening, status]);
 
   const cancel = useCallback(() => {
+    aborted.current = true;
     controller.current?.abort();
     controller.current = null;
     finalTranscript.current = '';
@@ -111,21 +143,28 @@ export default function Speak() {
   }, []);
 
   const listening = status === 'listening';
+  const transcribing = status === 'transcribing';
 
   return (
     <Screen style={styles.container}>
       <View style={styles.center}>
-        <Text variant="heading">{listening ? 'Listening…' : 'Speak to Doza'}</Text>
+        <Text variant="heading">
+          {listening ? 'Listening…' : transcribing ? 'One moment…' : 'Speak to Doza'}
+        </Text>
         <Text variant="body" color={colors.textMuted} style={styles.sub}>
-          {listening ? transcript || 'Listening…' : 'Tap the mic and tell me what you need.'}
+          {listening
+            ? transcript || 'Go ahead, I am listening.'
+            : transcribing
+              ? 'Writing down what you said.'
+              : 'Tap the mic and tell me what you need.'}
         </Text>
 
         <MicButton listening={listening} onPress={onMicPress} style={styles.mic} />
 
         <Text variant="caption" color={colors.textMuted} style={styles.hint}>
           {listening
-            ? 'Tap the mic again when you are done.'
-            : 'Try: "Remind me to call Mom tomorrow at 3."'}
+            ? 'I stop on my own once you go quiet — or tap the mic to finish early.'
+            : 'Try: "Dinner at 9pm in September" or "Remind me to call Mom tomorrow at 3."'}
         </Text>
 
         {error ? (
@@ -135,9 +174,11 @@ export default function Speak() {
         ) : null}
       </View>
 
-      <View style={styles.actions}>
-        <Button label="Cancel" variant="ghost" onPress={cancel} />
-      </View>
+      {status !== 'idle' ? (
+        <View style={styles.actions}>
+          <Button label="Cancel" variant="ghost" onPress={cancel} />
+        </View>
+      ) : null}
     </Screen>
   );
 }

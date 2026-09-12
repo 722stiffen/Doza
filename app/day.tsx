@@ -14,6 +14,7 @@ import { completeTask, getTasksForRange } from '../services/tasks';
 import { getEvents } from '../services/events';
 import { getReminders } from '../services/reminders';
 import { endOfDay, formatHeaderDate, formatTime, startOfDay } from '../lib/date';
+import { readableText } from '../lib/text';
 import { colors, radius, spacing } from '../constants/theme';
 
 /** Per-kind presentation for timeline rows and stat tiles. */
@@ -293,7 +294,7 @@ export default function MyDay() {
 
                                   <View style={styles.itemText}>
                                     <Text variant="body" style={styles.itemTitle}>
-                                      {row.title}
+                                      {readableText(row.title, 'Untitled')}
                                     </Text>
                                     <Text variant="caption" color={colors.textMuted}>
                                       {isNext ? 'Up next · ' : ''}
@@ -306,7 +307,7 @@ export default function MyDay() {
                                     <PressableScale
                                       onPress={() => completeMutation.mutate(row.id)}
                                       disabled={pending}
-                                      accessibilityLabel={`Complete ${row.title}`}
+                                      accessibilityLabel={`Complete ${readableText(row.title, "Untitled")}`}
                                       style={styles.check}
                                     >
                                       <Ionicons
@@ -346,7 +347,7 @@ export default function MyDay() {
                             color={colors.textMuted}
                             style={styles.doneTitle}
                           >
-                            {task.title}
+                            {readableText(task.title, 'Untitled')}
                           </Text>
                           {task.completed_at ? (
                             <Text variant="caption" color={colors.textMuted}>

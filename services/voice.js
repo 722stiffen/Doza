@@ -25,33 +25,58 @@ export const deleteVoiceInput = (id) => supabase.from('voice_inputs').delete().e
  * throws away the body. Read the real reason out of the Response that
  * ships on `error.context` so the caller can show something useful.
  */
+/** True when a string is serialized JSON rather than something a person wrote. */
+function looksLikeJson(value) {
+  const text = String(value ?? '').trim();
+  return text.startsWith('{') || text.startsWith('[');
+}
+
+/**
+ * Pull one short, human-readable sentence out of whatever the function
+ * returned. Serialized JSON is never handed to the UI — showing the user a
+ * raw `{"error":...}` blob is worse than showing nothing.
+ */
+function readableMessage(body) {
+  if (typeof body === 'string') {
+    const text = body.trim();
+    return text && !looksLikeJson(text) ? text.slice(0, 200) : null;
+  }
+  if (!body || typeof body !== 'object') return null;
+
+  for (const key of ['error', 'message', 'detail', 'reason']) {
+    const value = body[key];
+    if (typeof value === 'string' && value.trim() && !looksLikeJson(value)) {
+      return value.trim().slice(0, 200);
+    }
+  }
+  return null;
+}
+
 async function describeFunctionError(error) {
   const response = error?.context ?? error?.response ?? null;
+  const status = response?.status ? ` (${response.status})` : '';
 
   if (response && typeof response.json === 'function') {
     try {
-      const body = await response.clone().json();
-      const detail =
-        body?.error ?? body?.message ?? body?.detail ?? (body ? JSON.stringify(body) : null);
-      if (detail) {
-        const status = response.status ? ` (${response.status})` : '';
-        return new Error(`${detail}${status}`);
-      }
+      const message = readableMessage(await response.clone().json());
+      if (message) return new Error(`${message}${status}`);
     } catch {
       // Body was not JSON — fall through to the raw text.
     }
     try {
-      const text = await response.clone().text();
-      if (text) {
-        const status = response.status ? ` (${response.status})` : '';
-        return new Error(`${text.slice(0, 300)}${status}`);
-      }
+      const message = readableMessage(await response.clone().text());
+      if (message) return new Error(`${message}${status}`);
     } catch {
       // Body already consumed or unreadable.
     }
   }
 
-  return error instanceof Error ? error : new Error(String(error));
+  const message = error instanceof Error ? error.message : String(error ?? '');
+  // Even the top-level message can be a JSON body on some transports.
+  if (looksLikeJson(message)) {
+    return new Error('Voice parsing failed. Please try again.');
+  }
+  return error instanceof Error ? error : new Error(message || 'Voice parsing failed.');
 }
 
 /**

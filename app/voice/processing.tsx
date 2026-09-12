@@ -9,6 +9,17 @@ import { insertVoiceInput, parseVoice, updateVoiceInputParsed } from '../../serv
 import { getVoiceSession, patchVoiceSession } from '../../lib/voiceSession';
 import { colors, spacing } from '../../constants/theme';
 
+/**
+ * Never show a serialized response body to the user. If an upstream error
+ * slipped through as raw JSON, fall back to a sentence they can act on.
+ */
+function friendlyError(message, fallback) {
+  const text = String(message ?? '').trim();
+  if (!text) return fallback;
+  if (text.startsWith('{') || text.startsWith('[')) return fallback;
+  return text;
+}
+
 export default function VoiceProcessing() {
   const router = useRouter();
   const { user } = useAuth();
@@ -39,7 +50,7 @@ export default function VoiceProcessing() {
       const { data: row, error: insertError } = await insertVoiceInput(transcript, user.id);
       if (!active) return;
       if (insertError) {
-        setError(insertError.message);
+        setError(friendlyError(insertError.message, 'Could not save that. Try again.'));
         return;
       }
 
@@ -51,7 +62,7 @@ export default function VoiceProcessing() {
       });
       if (!active) return;
       if (parseError) {
-        setError(parseError.message ?? 'Could not understand that.');
+        setError(friendlyError(parseError.message, 'Could not understand that.'));
         return;
       }
 

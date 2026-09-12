@@ -19,6 +19,7 @@ import { useAuth } from '../../providers/AuthProvider';
 import { completeTask, deleteTask, getTasks, updateTask } from '../../services/tasks';
 import { deleteEvent, getEvents } from '../../services/events';
 import { deleteReminder, getReminders } from '../../services/reminders';
+import { readableText } from '../../lib/text';
 import {
   addDays,
   endOfDay,
@@ -210,7 +211,7 @@ export default function Tasks() {
   const confirmDelete = (item: any) => {
     Alert.alert(
       `Delete ${KIND_LABEL[item.kind].toLowerCase()}?`,
-      `"${item.title}" will be removed. This can't be undone.`,
+      `"${readableText(item.title, 'Untitled')}" will be removed. This can't be undone.`,
       [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Delete', style: 'destructive', onPress: () => deleteMutation.mutate(item) },
@@ -245,7 +246,7 @@ export default function Tasks() {
   const openItem = (item) => {
     setSelected(item);
     setEditing(false);
-    setDraftTitle(item.title ?? '');
+    setDraftTitle(readableText(item.title));
     setDraftDue(item.at ? formatDateTimeInput(new Date(item.at)) : '');
   };
 
@@ -266,7 +267,9 @@ export default function Tasks() {
       key: `task-${task.id}`,
       id: task.id,
       kind: 'task',
-      title: task.title,
+      // Rows saved by an older parser can hold a serialized action as the
+      // title; unwrap it here so the list never prints raw JSON.
+      title: readableText(task.title, 'Untitled'),
       at: task.due_at,
       due_at: task.due_at,
       status: task.status,
@@ -275,7 +278,7 @@ export default function Tasks() {
       key: `event-${event.id}`,
       id: event.id,
       kind: 'event',
-      title: event.title,
+      title: readableText(event.title, 'Untitled'),
       at: event.starts_at,
       status: null,
     })),
@@ -283,7 +286,7 @@ export default function Tasks() {
       key: `reminder-${reminder.id}`,
       id: reminder.id,
       kind: 'reminder',
-      title: reminder.title,
+      title: readableText(reminder.title, 'Untitled'),
       at: reminder.remind_at,
       status: null,
     })),
@@ -379,7 +382,7 @@ export default function Tasks() {
                             onPress={() => completeMutation.mutate(item.id)}
                             style={styles.action}
                             hitSlop={8}
-                            accessibilityLabel={`Complete ${item.title}`}
+                            accessibilityLabel={`Complete ${readableText(item.title, "Untitled")}`}
                           >
                             <Ionicons
                               name="checkmark-circle-outline"
@@ -392,7 +395,7 @@ export default function Tasks() {
                           onPress={() => confirmDelete(item)}
                           style={styles.action}
                           hitSlop={8}
-                          accessibilityLabel={`Delete ${item.title}`}
+                          accessibilityLabel={`Delete ${readableText(item.title, "Untitled")}`}
                         >
                           <Ionicons name="trash-outline" size={20} color={colors.danger} />
                         </Pressable>
@@ -477,7 +480,7 @@ export default function Tasks() {
                 ) : (
                   <>
                     <Text variant="body" style={styles.detailTitle}>
-                      {selected.title}
+                      {readableText(selected.title, 'Untitled')}
                     </Text>
                     <Text variant="caption" color={colors.textMuted}>
                       {selected.at ? formatDateTime(selected.at) : 'No date set'}

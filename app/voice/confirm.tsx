@@ -21,20 +21,61 @@ const LABELS = {
   shopping_item: 'Shopping item',
 };
 
-function combine(date, time) {
-  if (!date) return null;
-  const parsed = new Date(`${date}T${time ?? '09:00'}:00`);
-  return Number.isNaN(parsed.getTime()) ? null : parsed;
+/** "Fri, Sep 12" — falls back to the raw value if the date is unreadable. */
+function prettyDate(date) {
+  const parsed = new Date(`${date}T12:00:00`);
+  if (Number.isNaN(parsed.getTime())) return date;
+  return parsed.toLocaleDateString(undefined, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  });
+}
+
+/** "9:00 PM" from a 24-hour "21:00". */
+function prettyTime(time) {
+  const [hour, minute] = String(time).split(':').map(Number);
+  if (!Number.isFinite(hour) || !Number.isFinite(minute)) return time;
+  const parsed = new Date();
+  parsed.setHours(hour, minute, 0, 0);
+  return parsed.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+}
+
+/**
+ * A card title that is always a readable string. If a title somehow arrived as
+ * an object or a serialized blob, pull the useful name out of it instead of
+ * printing JSON at the user.
+ */
+function readableTitle(action) {
+  const raw = action?.title;
+  if (typeof raw === 'string') {
+    const text = raw.trim();
+    if (text && !text.startsWith('{') && !text.startsWith('[')) return text;
+    try {
+      const parsed = JSON.parse(text);
+      const inner = parsed?.title ?? parsed?.name ?? parsed?.text;
+      if (typeof inner === 'string' && inner.trim()) return inner.trim();
+    } catch {
+      // Not JSON after all — show the original text.
+    }
+    return text || 'Untitled';
+  }
+  if (raw && typeof raw === 'object') {
+    const inner = raw.title ?? raw.name ?? raw.text;
+    if (typeof inner === 'string' && inner.trim()) return inner.trim();
+  }
+  return 'Untitled';
 }
 
 function subtitle(action) {
+  if (!action || typeof action !== 'object') return '';
   if (action.type === 'shopping_list' && Array.isArray(action.items)) {
-    return action.items.join(', ');
+    return action.items.map((item) => String(item)).join(', ');
   }
   const parts = [];
-  if (action.date) parts.push(action.date);
-  if (action.time) parts.push(action.time);
-  if (action.notes) parts.push(action.notes);
+  if (typeof action.date === 'string' && action.date) parts.push(prettyDate(action.date));
+  if (typeof action.time === 'string' && action.time) parts.push(prettyTime(action.time));
+  if (typeof action.notes === 'string' && action.notes) parts.push(action.notes);
   return parts.join(' · ');
 }
 
@@ -50,7 +91,12 @@ export default function VoiceConfirm() {
 
   useEffect(() => {
     const session = getVoiceSession();
-    setActions(Array.isArray(session?.actions) ? session.actions : []);
+    // Only plain objects can be rendered as cards. Anything else (a stray
+    // string, null, a nested response) is dropped rather than printed raw.
+    const parsed = Array.isArray(session?.actions) ? session.actions : [];
+    setActions(
+      parsed.filter((action) => action && typeof action === 'object' && !Array.isArray(action))
+    );
   }, []);
 
   const count = actions.length;
@@ -103,10 +149,10 @@ export default function VoiceConfirm() {
             {actions.map((action, index) => (
               <Card key={`${action.type}-${index}`} style={styles.item}>
                 <Text variant="label" color={colors.accent}>
-                  {LABELS[action.type] ?? action.type}
+                  {LABELS[action?.type] ?? 'Item'}
                 </Text>
                 <Text variant="body" style={styles.itemTitle}>
-                  {action.title}
+                  {readableTitle(action)}
                 </Text>
                 {subtitle(action) ? (
                   <Text variant="caption" color={colors.textMuted} style={styles.itemSub}>

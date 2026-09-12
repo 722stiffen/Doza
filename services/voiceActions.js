@@ -4,10 +4,34 @@ import { createNote } from './notes';
 import { createItem, createList, getLists } from './lists';
 import { createReminder, updateReminder } from './reminders';
 import { scheduleReminder } from '../lib/notifications';
+import { readableText } from '../lib/text';
 
+/**
+ * The title to persist for an action. The parser can hand back a nested object
+ * or a serialized action; storing either would put JSON in the user's task
+ * list forever, so unwrap it once here at the write boundary.
+ */
+function titleFor(action, fallback = 'Untitled') {
+  return readableText(action?.title ?? action?.name, fallback);
+}
+
+/** Local YYYY-MM-DD for a date, avoiding UTC drift. */
+function localDayKey(date = new Date()) {
+  const pad = (value) => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/**
+ * Build a Date from the parser's `date` + `time`.
+ *
+ * A clock time with no day is still a real moment, so it falls back to today
+ * rather than failing — that is what made "I will eat later 9pm" report
+ * "An event needs a date or time." Only a completely empty action is null.
+ */
 export function combine(date, time) {
-  if (!date) return null;
-  const parsed = new Date(`${date}T${time ?? '09:00'}:00`);
+  if (!date && !time) return null;
+  const day = date ?? localDayKey();
+  const parsed = new Date(`${day}T${time ?? '09:00'}:00`);
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
@@ -17,23 +41,23 @@ export async function saveAction(action, userId, context = {}) {
       const due = combine(action.date, action.time);
       const { error } = await createTask({
         user_id: userId,
-        title: action.title,
+        title: titleFor(action),
         due_at: due ? due.toISOString() : null,
       });
       return error ?? null;
     }
     case 'event': {
       const starts = combine(action.date, action.time);
-      if (!starts) return new Error('An event needs a date or time.');
+      if (!starts) return new Error('An event needs a date or a time.');
       const { error } = await createEvent({
         user_id: userId,
-        title: action.title,
+        title: titleFor(action),
         starts_at: starts.toISOString(),
         notes: action.notes ?? null,
       });
       if (error) return error;
       // Date-only appointments ("dentist Friday") still get a nudge.
-      await scheduleReminder(starts, action.title);
+      await scheduleReminder(starts, titleFor(action));
       return null;
     }
     case 'reminder': {
@@ -41,26 +65,26 @@ export async function saveAction(action, userId, context = {}) {
       if (!at) return new Error('A reminder needs a date or time.');
       const { data, error } = await createReminder({
         user_id: userId,
-        title: action.title,
+        title: titleFor(action),
         remind_at: at.toISOString(),
       });
       if (error) return error;
       // Keep the notification id so the row can be cancelled or rescheduled.
-      const notificationId = await scheduleReminder(at, action.title);
+      const notificationId = await scheduleReminder(at, titleFor(action));
       if (notificationId) {
         await updateReminder(data.id, { notification_id: notificationId });
       }
       return null;
     }
     case 'note': {
-      const body = action.notes ? `${action.title}\n\n${action.notes}` : action.title;
+      const body = action.notes ? `${titleFor(action)}\n\n${action.notes}` : titleFor(action);
       const { error } = await createNote({ user_id: userId, body });
       return error ?? null;
     }
     case 'shopping_list': {
       const { data, error } = await createList({
         user_id: userId,
-        title: action.title || 'Shopping',
+        title: titleFor(action, 'Shopping'),
       });
       if (error) return error;
       const items = Array.isArray(action.items) ? action.items : [];
@@ -88,7 +112,7 @@ export async function saveAction(action, userId, context = {}) {
       const { error } = await createItem({
         user_id: userId,
         list_id: context.shoppingListId,
-        name: action.title,
+        name: titleFor(action),
       });
       return error ?? null;
     }

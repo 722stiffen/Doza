@@ -17,6 +17,7 @@ import Button from '../components/ui/Button';
 import { useAuth } from '../providers/AuthProvider';
 import { createEvent, deleteEvent, getEvents } from '../services/events';
 import { formatDateTime, formatDateTimeInput, parseDateTime } from '../lib/date';
+import { readableText } from '../lib/text';
 import { colors, radius, spacing } from '../constants/theme';
 
 const newDraft = () => ({
@@ -116,7 +117,7 @@ export default function Events() {
             {events.map((event) => (
               <Card key={event.id} style={styles.item}>
                 <View style={styles.itemMain}>
-                  <Text variant="body">{event.title}</Text>
+                  <Text variant="body">{readableText(event.title, 'Untitled')}</Text>
                   <Text variant="caption" color={colors.textMuted}>
                     {formatDateTime(event.starts_at)}
                   </Text>
