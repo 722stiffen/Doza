@@ -84,7 +84,8 @@ export async function saveAction(action, userId, context = {}) {
     case 'shopping_list': {
       const { data, error } = await createList({
         user_id: userId,
-        title: titleFor(action, 'Shopping'),
+        // `name`, not `title` — see the note at the top of services/lists.js.
+        name: titleFor(action, 'Shopping'),
       });
       if (error) return error;
       const items = Array.isArray(action.items) ? action.items : [];
@@ -105,9 +106,9 @@ export async function saveAction(action, userId, context = {}) {
     case 'shopping_item': {
       if (!context.shoppingListId) {
         const { data: lists } = await getLists();
-        let list = (lists ?? []).find((entry) => entry.title === 'Shopping');
+        let list = (lists ?? []).find((entry) => entry.name === 'Shopping');
         if (!list) {
-          const { data, error } = await createList({ user_id: userId, title: 'Shopping' });
+          const { data, error } = await createList({ user_id: userId, name: 'Shopping' });
           if (error) return error;
           list = data;
         }

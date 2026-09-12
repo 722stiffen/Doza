@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import Screen from '../../components/ui/Screen';
-import Text from '../../components/ui/Text';
+import AppHeader from '../../components/ui/AppHeader';
 import Toggle from '../../components/ui/Toggle';
 import { PREF_KEYS, getPrefs, setPrefs } from '../../lib/prefs';
-import { spacing } from '../../constants/theme';
+import { colors, radius, spacing } from '../../constants/theme';
 
 const DEFAULTS = {
   taskReminders: true,
@@ -35,15 +35,10 @@ export default function NotificationSettings() {
 
   return (
     <Screen padded={false}>
-      <View style={styles.content}>
-        <Text variant="title" style={styles.title}>
-          Notifications
-        </Text>
-        <Text variant="caption" style={styles.sub}>
-          Stored on this device.
-        </Text>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <AppHeader title="Notifications" subtitle="Stored on this device." />
 
-        <View style={styles.list}>
+        <View style={styles.group}>
           <Toggle
             label="Task reminders"
             description="Alert me when a task is due."
@@ -67,25 +62,25 @@ export default function NotificationSettings() {
             description="Play a sound with reminders."
             value={prefs.sound}
             onValueChange={(value) => update('sound', value)}
+            last
           />
         </View>
-      </View>
+      </ScrollView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   content: {
-    flex: 1,
     paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.xxl,
   },
-  title: {
+  group: {
     marginTop: spacing.lg,
-  },
-  sub: {
-    marginTop: spacing.xs,
-  },
-  list: {
-    marginTop: spacing.lg,
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.neutralBorder,
+    overflow: 'hidden',
   },
 });

@@ -1,18 +1,11 @@
 import { useState } from 'react';
-import {
-  ActivityIndicator,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Screen from '../components/ui/Screen';
 import Text from '../components/ui/Text';
 import Card from '../components/ui/Card';
 import Button from '../components/ui/Button';
+import Sheet from '../components/ui/Sheet';
 import { useAuth } from '../providers/AuthProvider';
 import { createNote, deleteNote, getNotes, updateNote } from '../services/notes';
 import { readableText } from '../lib/text';
@@ -101,50 +94,41 @@ export default function Notes() {
         />
       </ScrollView>
 
-      <Modal
-        visible={!!draft}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setDraft(null)}
-      >
-        <Pressable style={styles.backdrop} onPress={() => setDraft(null)}>
-          <Pressable style={styles.sheet} onPress={() => {}}>
-            <Text variant="heading">{draft?.id ? 'Edit note' : 'New note'}</Text>
+      <Sheet visible={!!draft} onClose={() => setDraft(null)}>
+        <Text variant="heading">{draft?.id ? 'Edit note' : 'New note'}</Text>
 
-            <TextInput
-              style={[styles.input, styles.body]}
-              value={draft?.body ?? ''}
-              onChangeText={(value) => setDraft((prev) => ({ ...prev, body: value }))}
-              placeholder="Write something…"
-              placeholderTextColor={colors.textMuted}
-              multiline
-              textAlignVertical="top"
-            />
+        <TextInput
+          style={[styles.input, styles.body]}
+          value={draft?.body ?? ''}
+          onChangeText={(value) => setDraft((prev) => ({ ...prev, body: value }))}
+          placeholder="Write something…"
+          placeholderTextColor={colors.textMuted}
+          multiline
+          textAlignVertical="top"
+        />
 
-            <Button
-              label="Save"
-              onPress={() =>
-                saveMutation.mutate({ id: draft?.id ?? null, body: (draft?.body ?? '').trim() })
-              }
-              loading={saveMutation.isPending}
-              disabled={!(draft?.body ?? '').trim()}
-              style={styles.sheetButton}
-            />
+        <Button
+          label="Save"
+          onPress={() =>
+            saveMutation.mutate({ id: draft?.id ?? null, body: (draft?.body ?? '').trim() })
+          }
+          loading={saveMutation.isPending}
+          disabled={!(draft?.body ?? '').trim()}
+          style={styles.sheetButton}
+        />
 
-            {draft?.id ? (
-              <Button
-                label="Delete"
-                variant="danger"
-                onPress={() => deleteMutation.mutate(draft.id)}
-                loading={deleteMutation.isPending}
-                style={styles.sheetButton}
-              />
-            ) : null}
+        {draft?.id ? (
+          <Button
+            label="Delete"
+            variant="danger"
+            onPress={() => deleteMutation.mutate(draft.id)}
+            loading={deleteMutation.isPending}
+            style={styles.sheetButton}
+          />
+        ) : null}
 
-            <Button label="Cancel" variant="ghost" onPress={() => setDraft(null)} />
-          </Pressable>
-        </Pressable>
-      </Modal>
+        <Button label="Cancel" variant="ghost" onPress={() => setDraft(null)} />
+      </Sheet>
     </Screen>
   );
 }
@@ -172,18 +156,6 @@ const styles = StyleSheet.create({
   },
   add: {
     marginTop: spacing.lg,
-  },
-  backdrop: {
-    flex: 1,
-    backgroundColor: colors.overlay,
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg,
-    padding: spacing.lg,
-    paddingBottom: spacing.xl,
   },
   input: {
     borderRadius: radius.md,

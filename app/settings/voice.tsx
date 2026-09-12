@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import Screen from '../../components/ui/Screen';
+import AppHeader from '../../components/ui/AppHeader';
 import Text from '../../components/ui/Text';
 import Toggle from '../../components/ui/Toggle';
-import Button from '../../components/ui/Button';
+import PressableScale from '../../components/ui/PressableScale';
 import { PREF_KEYS, getPrefs, setPrefs } from '../../lib/prefs';
-import { spacing } from '../../constants/theme';
+import { colors, radius, spacing } from '../../constants/theme';
 
 const DEFAULTS = {
   autoTranscribe: true,
@@ -41,15 +42,13 @@ export default function VoiceSettings() {
 
   return (
     <Screen padded={false}>
-      <View style={styles.content}>
-        <Text variant="title" style={styles.title}>
-          Voice settings
-        </Text>
-        <Text variant="caption" style={styles.sub}>
-          Controls how Doza captures and saves what you say.
-        </Text>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <AppHeader
+          title="Voice"
+          subtitle="How Doza captures and saves what you say."
+        />
 
-        <View style={styles.list}>
+        <View style={styles.group}>
           <Toggle
             label="Auto-transcribe"
             description="Convert speech to text as soon as you stop talking."
@@ -61,50 +60,73 @@ export default function VoiceSettings() {
             description="Show the parsed items before writing them."
             value={prefs.confirmBeforeSave}
             onValueChange={(value) => update('confirmBeforeSave', value)}
+            last
           />
         </View>
 
-        <Text variant="label" style={styles.label}>
-          Language
+        <Text variant="label" color={colors.textMuted} style={styles.label}>
+          LANGUAGE
         </Text>
-        <View style={styles.languages}>
-          {LANGUAGES.map((language) => (
-            <Button
-              key={language.value}
-              label={language.label}
-              variant={language.value === prefs.language ? 'primary' : 'secondary'}
-              onPress={() => update('language', language.value)}
-              style={styles.languageButton}
-            />
-          ))}
+        {/* A segmented row reads faster than three stacked buttons, and shows
+            the current choice without needing a filled/outline comparison. */}
+        <View style={styles.segment}>
+          {LANGUAGES.map((language) => {
+            const active = language.value === prefs.language;
+            return (
+              <PressableScale
+                key={language.value}
+                onPress={() => update('language', language.value)}
+                style={[styles.segmentItem, active && styles.segmentItemOn]}
+                accessibilityLabel={`Use ${language.label}`}
+              >
+                <Text variant="label" color={active ? colors.text : colors.textMuted}>
+                  {language.label}
+                </Text>
+              </PressableScale>
+            );
+          })}
         </View>
-      </View>
+      </ScrollView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   content: {
-    flex: 1,
     paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.xxl,
   },
-  title: {
+  group: {
     marginTop: spacing.lg,
-  },
-  sub: {
-    marginTop: spacing.xs,
-  },
-  list: {
-    marginTop: spacing.lg,
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.neutralBorder,
+    overflow: 'hidden',
   },
   label: {
     marginTop: spacing.xl,
     marginBottom: spacing.sm,
+    marginLeft: spacing.xs,
+    letterSpacing: 0.5,
   },
-  languages: {
-    gap: spacing.sm,
+  segment: {
+    flexDirection: 'row',
+    backgroundColor: colors.neutralSoft,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.neutralBorder,
+    padding: spacing.xs,
+    gap: spacing.xs,
   },
-  languageButton: {
-    height: 46,
+  segmentItem: {
+    flex: 1,
+    height: 42,
+    borderRadius: radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  segmentItemOn: {
+    backgroundColor: colors.accent,
   },
 });

@@ -2,9 +2,25 @@ import { StyleSheet, Switch, View } from 'react-native';
 import { colors, spacing } from '../../constants/theme';
 import Text from './Text';
 
-export default function Toggle({ label, description, value, onValueChange }) {
+type ToggleProps = {
+  label: string;
+  description?: string;
+  value: boolean;
+  onValueChange: (value: boolean) => void;
+  /** Suppress the divider on the last row of a group. */
+  last?: boolean;
+};
+
+/**
+ * A labelled switch row.
+ *
+ * Rows inside one group are separated by a hairline divider; the last row in a
+ * group passes `last` so the group does not end with a dangling line above its
+ * rounded border.
+ */
+export default function Toggle({ label, description, value, onValueChange, last = false }: ToggleProps) {
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, !last && styles.divider]}>
       <View style={styles.text}>
         <Text variant="label">{label}</Text>
         {description ? (
@@ -29,7 +45,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: spacing.md,
-    borderBottomWidth: 1,
+    paddingHorizontal: spacing.md,
+  },
+  divider: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.neutralBorder,
   },
   text: {

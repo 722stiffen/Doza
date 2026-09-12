@@ -2,7 +2,6 @@ import { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -14,6 +13,7 @@ import Screen from '../components/ui/Screen';
 import Text from '../components/ui/Text';
 import Card from '../components/ui/Card';
 import Button from '../components/ui/Button';
+import Sheet from '../components/ui/Sheet';
 import { useAuth } from '../providers/AuthProvider';
 import { createEvent, deleteEvent, getEvents } from '../services/events';
 import { formatDateTime, formatDateTimeInput, parseDateTime } from '../lib/date';
@@ -150,15 +150,8 @@ export default function Events() {
         />
       </ScrollView>
 
-      <Modal
-        visible={!!draft}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setDraft(null)}
-      >
-        <Pressable style={styles.backdrop} onPress={() => setDraft(null)}>
-          <Pressable style={styles.sheet} onPress={() => {}}>
-            <Text variant="heading">New event</Text>
+      <Sheet visible={!!draft} onClose={() => setDraft(null)}>
+        <Text variant="heading">New event</Text>
 
             <Text variant="label" style={styles.fieldLabel}>
               Title
@@ -218,10 +211,8 @@ export default function Events() {
               loading={createMutation.isPending}
               style={styles.sheetButton}
             />
-            <Button label="Cancel" variant="ghost" onPress={() => setDraft(null)} />
-          </Pressable>
-        </Pressable>
-      </Modal>
+        <Button label="Cancel" variant="ghost" onPress={() => setDraft(null)} />
+      </Sheet>
     </Screen>
   );
 }
@@ -258,18 +249,6 @@ const styles = StyleSheet.create({
   },
   add: {
     marginTop: spacing.lg,
-  },
-  backdrop: {
-    flex: 1,
-    backgroundColor: colors.overlay,
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg,
-    padding: spacing.lg,
-    paddingBottom: spacing.xl,
   },
   fieldLabel: {
     marginTop: spacing.md,

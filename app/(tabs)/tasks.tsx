@@ -2,7 +2,6 @@ import { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -15,6 +14,7 @@ import Screen from '../../components/ui/Screen';
 import Text from '../../components/ui/Text';
 import Card from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
+import Sheet from '../../components/ui/Sheet';
 import { useAuth } from '../../providers/AuthProvider';
 import { completeTask, deleteTask, getTasks, updateTask } from '../../services/tasks';
 import { deleteEvent, getEvents } from '../../services/events';
@@ -421,17 +421,10 @@ export default function Tasks() {
         ) : null}
       </ScrollView>
 
-      <Modal
-        visible={!!selected}
-        transparent
-        animationType="slide"
-        onRequestClose={close}
-      >
-        <Pressable style={styles.backdrop} onPress={close}>
-          <Pressable style={styles.sheet} onPress={() => {}}>
-            {selected ? (
-              <>
-                <Text variant="heading">
+      <Sheet visible={!!selected} onClose={close}>
+        {selected ? (
+          <>
+            <Text variant="heading">
                   {selected.kind === 'task'
                     ? selected.status === 'completed'
                       ? 'Completed task'
@@ -529,10 +522,8 @@ export default function Tasks() {
                   </>
                 )}
               </>
-            ) : null}
-          </Pressable>
-        </Pressable>
-      </Modal>
+        ) : null}
+      </Sheet>
     </Screen>
   );
 }
@@ -610,18 +601,6 @@ const styles = StyleSheet.create({
   },
   empty: {
     marginTop: spacing.xl,
-  },
-  backdrop: {
-    flex: 1,
-    backgroundColor: colors.overlay,
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg,
-    padding: spacing.lg,
-    paddingBottom: spacing.xl,
   },
   fieldLabel: {
     marginTop: spacing.md,
