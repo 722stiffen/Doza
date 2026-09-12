@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Modal,
   Pressable,
   ScrollView,
@@ -8,6 +9,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Screen from '../../components/ui/Screen';
 import Text from '../../components/ui/Text';
@@ -15,8 +17,8 @@ import Card from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
 import { useAuth } from '../../providers/AuthProvider';
 import { completeTask, deleteTask, getTasks, updateTask } from '../../services/tasks';
-import { getEvents } from '../../services/events';
-import { getReminders } from '../../services/reminders';
+import { deleteEvent, getEvents } from '../../services/events';
+import { deleteReminder, getReminders } from '../../services/reminders';
 import {
   addDays,
   endOfDay,
@@ -188,15 +190,33 @@ export default function Tasks() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: async (id) => {
-      const { error } = await deleteTask(id);
+    mutationFn: async (item: any) => {
+      const { error } =
+        item.kind === 'task'
+          ? await deleteTask(item.id)
+          : item.kind === 'event'
+            ? await deleteEvent(item.id)
+            : await deleteReminder(item.id);
       if (error) throw error;
+      return null;
     },
     onSuccess: () => {
       invalidate();
       close();
     },
   });
+
+  /** Deleting is destructive and irreversible, so always confirm first. */
+  const confirmDelete = (item: any) => {
+    Alert.alert(
+      `Delete ${KIND_LABEL[item.kind].toLowerCase()}?`,
+      `"${item.title}" will be removed. This can't be undone.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Delete', style: 'destructive', onPress: () => deleteMutation.mutate(item) },
+      ]
+    );
+  };
 
   const updateMutation = useMutation({
     mutationFn: async ({ id, updates }: { id: string; updates: Record<string, unknown> }) => {
@@ -353,16 +373,30 @@ export default function Tasks() {
                         </Text>
                       </View>
 
-                      {item.kind === 'task' ? (
+                      <View style={styles.rowActions}>
+                        {item.kind === 'task' && item.status !== 'completed' ? (
+                          <Pressable
+                            onPress={() => completeMutation.mutate(item.id)}
+                            style={styles.action}
+                            hitSlop={8}
+                            accessibilityLabel={`Complete ${item.title}`}
+                          >
+                            <Ionicons
+                              name="checkmark-circle-outline"
+                              size={22}
+                              color={colors.success}
+                            />
+                          </Pressable>
+                        ) : null}
                         <Pressable
-                          onPress={() => completeMutation.mutate(item.id)}
+                          onPress={() => confirmDelete(item)}
                           style={styles.action}
+                          hitSlop={8}
+                          accessibilityLabel={`Delete ${item.title}`}
                         >
-                          <Text variant="caption" color={colors.success}>
-                            Complete
-                          </Text>
+                          <Ionicons name="trash-outline" size={20} color={colors.danger} />
                         </Pressable>
-                      ) : null}
+                      </View>
                     </Card>
                   ))}
                 </View>
@@ -475,14 +509,14 @@ export default function Tasks() {
                           onPress={() => snoozeMutation.mutate(selected)}
                           loading={snoozeMutation.isPending}
                         />
-                        <Button
-                          label="Delete"
-                          variant="danger"
-                          onPress={() => deleteMutation.mutate(selected.id)}
-                          loading={deleteMutation.isPending}
-                        />
                       </>
                     ) : null}
+                    <Button
+                      label="Delete"
+                      variant="danger"
+                      onPress={() => confirmDelete(selected)}
+                      loading={deleteMutation.isPending}
+                    />
                     <Button
                       label="Close"
                       variant="ghost"
@@ -564,6 +598,12 @@ const styles = StyleSheet.create({
   },
   action: {
     paddingVertical: spacing.xs,
+    paddingHorizontal: spacing.xs,
+  },
+  rowActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
   },
   empty: {
     marginTop: spacing.xl,
