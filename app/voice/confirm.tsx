@@ -10,6 +10,7 @@ import { useAuth } from '../../providers/AuthProvider';
 import { useToast } from '../../providers/ToastProvider';
 import { saveAction } from '../../services/voiceActions';
 import { clearVoiceSession, getVoiceSession } from '../../lib/voiceSession';
+import { readableText, sanitizeActions, scrubJson } from '../../lib/text';
 import { colors, spacing } from '../../constants/theme';
 
 const LABELS = {
@@ -42,40 +43,28 @@ function prettyTime(time) {
 }
 
 /**
- * A card title that is always a readable string. If a title somehow arrived as
- * an object or a serialized blob, pull the useful name out of it instead of
- * printing JSON at the user.
+ * A card title that is always a readable string. Delegates to the shared
+ * helper so the review screen and the saved rows agree on what "readable"
+ * means — this file used to keep its own copy that could still fall through
+ * to the raw blob when the JSON had no recognisable name field.
  */
 function readableTitle(action) {
-  const raw = action?.title;
-  if (typeof raw === 'string') {
-    const text = raw.trim();
-    if (text && !text.startsWith('{') && !text.startsWith('[')) return text;
-    try {
-      const parsed = JSON.parse(text);
-      const inner = parsed?.title ?? parsed?.name ?? parsed?.text;
-      if (typeof inner === 'string' && inner.trim()) return inner.trim();
-    } catch {
-      // Not JSON after all — show the original text.
-    }
-    return text || 'Untitled';
-  }
-  if (raw && typeof raw === 'object') {
-    const inner = raw.title ?? raw.name ?? raw.text;
-    if (typeof inner === 'string' && inner.trim()) return inner.trim();
-  }
-  return 'Untitled';
+  return readableText(action?.title ?? action?.name, 'Untitled');
 }
 
 function subtitle(action) {
   if (!action || typeof action !== 'object') return '';
   if (action.type === 'shopping_list' && Array.isArray(action.items)) {
-    return action.items.map((item) => String(item)).join(', ');
+    // Items can be strings or objects ("{name, quantity}"); String(object)
+    // would print "[object Object]", so unwrap each one.
+    return action.items.map((item) => readableText(item)).filter(Boolean).join(', ');
   }
   const parts = [];
   if (typeof action.date === 'string' && action.date) parts.push(prettyDate(action.date));
   if (typeof action.time === 'string' && action.time) parts.push(prettyTime(action.time));
-  if (typeof action.notes === 'string' && action.notes) parts.push(action.notes);
+  if (typeof action.notes === 'string' && action.notes) {
+    parts.push(readableText(action.notes));
+  }
   return parts.join(' · ');
 }
 
@@ -91,12 +80,21 @@ export default function VoiceConfirm() {
 
   useEffect(() => {
     const session = getVoiceSession();
-    // Only plain objects can be rendered as cards. Anything else (a stray
-    // string, null, a nested response) is dropped rather than printed raw.
+
+    // Sanitise again here, at the point of use. The write paths already do
+    // this, but the session is a module-level singleton that survives fast
+    // refresh — so a value stashed by an older build (or a half-migrated
+    // bundle) can still be sitting in it. Re-cleaning costs nothing and makes
+    // this screen correct regardless of what put the data there.
     const parsed = Array.isArray(session?.actions) ? session.actions : [];
-    setActions(
-      parsed.filter((action) => action && typeof action === 'object' && !Array.isArray(action))
-    );
+    const clean = sanitizeActions(parsed);
+
+    if (__DEV__ && clean.length !== parsed.length) {
+      // Visible in the Metro console if a malformed action ever slips through.
+      console.warn('[voice] dropped malformed actions on review', { parsed, clean });
+    }
+
+    setActions(clean);
   }, []);
 
   const count = actions.length;
@@ -110,7 +108,15 @@ export default function VoiceConfirm() {
     for (const action of actions) {
       const result = await saveAction(action, user.id, context);
       if (result) {
-        setError(result.message ?? 'Could not save everything.');
+        // A Supabase error carries its detail in several fields, any of which
+        // can hold a JSON body. Strip it before it reaches the screen.
+        const source: any = result;
+        const detail =
+          scrubJson(source.message) ||
+          scrubJson(source.details) ||
+          scrubJson(source.hint) ||
+          'Could not save everything.';
+        setError(detail);
         setSaving(false);
         return;
       }
@@ -166,7 +172,7 @@ export default function VoiceConfirm() {
 
         {error ? (
           <Text variant="caption" color={colors.danger} style={styles.error}>
-            {error}
+            {scrubJson(error)}
           </Text>
         ) : null}
 

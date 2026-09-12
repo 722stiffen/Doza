@@ -16,6 +16,7 @@ import Card from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
 import { useAuth } from '../../providers/AuthProvider';
 import { createItem, deleteItem, getItems, updateItem } from '../../services/lists';
+import { readableText } from '../../lib/text';
 import { colors, radius, spacing } from '../../constants/theme';
 
 export default function ListDetail() {
@@ -103,11 +104,11 @@ export default function ListDetail() {
                       variant="body"
                       style={item.checked ? styles.done : undefined}
                     >
-                      {item.name}
+                      {readableText(item.name, 'Item')}
                     </Text>
                     {item.quantity ? (
                       <Text variant="caption" color={colors.textMuted}>
-                        {item.quantity}
+                        {readableText(item.quantity)}
                       </Text>
                     ) : null}
                   </View>

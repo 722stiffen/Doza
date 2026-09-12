@@ -15,6 +15,7 @@ import Card from '../components/ui/Card';
 import Button from '../components/ui/Button';
 import { useAuth } from '../providers/AuthProvider';
 import { createNote, deleteNote, getNotes, updateNote } from '../services/notes';
+import { readableText } from '../lib/text';
 import { colors, radius, spacing } from '../constants/theme';
 
 export default function Notes() {
@@ -83,7 +84,7 @@ export default function Notes() {
                 onPress={() => setDraft({ id: note.id, body: note.body })}
               >
                 <Text variant="body" numberOfLines={4}>
-                  {note.body}
+                  {readableText(note.body, 'Untitled note')}
                 </Text>
                 <Text variant="caption" color={colors.textMuted} style={styles.date}>
                   {new Date(note.created_at).toLocaleDateString()}

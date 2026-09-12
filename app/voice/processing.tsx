@@ -7,6 +7,7 @@ import Button from '../../components/ui/Button';
 import { useAuth } from '../../providers/AuthProvider';
 import { insertVoiceInput, parseVoice, updateVoiceInputParsed } from '../../services/voice';
 import { getVoiceSession, patchVoiceSession } from '../../lib/voiceSession';
+import { sanitizeActions, scrubJson } from '../../lib/text';
 import { colors, spacing } from '../../constants/theme';
 
 /**
@@ -14,9 +15,10 @@ import { colors, spacing } from '../../constants/theme';
  * slipped through as raw JSON, fall back to a sentence they can act on.
  */
 function friendlyError(message, fallback) {
-  const text = String(message ?? '').trim();
-  if (!text) return fallback;
-  if (text.startsWith('{') || text.startsWith('[')) return fallback;
+  // Strips JSON from anywhere in the sentence, not just the start — these
+  // messages often wrap a raw response body in the middle.
+  const text = scrubJson(message);
+  if (!text || text.startsWith('{') || text.startsWith('[')) return fallback;
   return text;
 }
 
@@ -66,7 +68,9 @@ export default function VoiceProcessing() {
         return;
       }
 
-      const actions = Array.isArray(data?.actions) ? data.actions : [];
+      // Normalise once here. Everything downstream — the confirm cards and
+      // the rows that get saved — then works with plain strings only.
+      const actions = sanitizeActions(data?.actions);
 
       if (row?.id) {
         await updateVoiceInputParsed(row.id, data);

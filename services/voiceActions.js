@@ -88,7 +88,11 @@ export async function saveAction(action, userId, context = {}) {
       });
       if (error) return error;
       const items = Array.isArray(action.items) ? action.items : [];
-      for (const name of items) {
+      for (const raw of items) {
+        // A list item can arrive as an object ("{name, quantity}") or as a
+        // serialized one; both would otherwise be stored as raw JSON.
+        const name = titleFor({ title: raw }, '');
+        if (!name) continue;
         const { error: itemError } = await createItem({
           user_id: userId,
           list_id: data.id,

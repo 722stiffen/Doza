@@ -123,7 +123,7 @@ export default function Events() {
                   </Text>
                   {event.location ? (
                     <Text variant="caption" color={colors.textMuted}>
-                      {event.location}
+                      {readableText(event.location)}
                     </Text>
                   ) : null}
                 </View>

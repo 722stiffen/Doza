@@ -16,6 +16,7 @@ import Card from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
 import { useAuth } from '../../providers/AuthProvider';
 import { createList, deleteList, getLists } from '../../services/lists';
+import { readableText } from '../../lib/text';
 import { colors, radius, spacing } from '../../constants/theme';
 
 export default function Lists() {
@@ -80,7 +81,7 @@ export default function Lists() {
                 onPress={() => router.push(`/list/${list.id}`)}
               >
                 <Text variant="body" style={styles.itemMain}>
-                  {list.name}
+                  {readableText(list.name, 'Shopping')}
                 </Text>
                 <Pressable
                   onPress={() => deleteMutation.mutate(list.id)}

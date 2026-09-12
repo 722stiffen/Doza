@@ -299,7 +299,7 @@ export default function MyDay() {
                                     <Text variant="caption" color={colors.textMuted}>
                                       {isNext ? 'Up next · ' : ''}
                                       {relativeLabel(row.at)}
-                                      {row.meta ? ` · ${row.meta}` : ''}
+                                      {row.meta ? ` · ${readableText(row.meta)}` : ''}
                                     </Text>
                                   </View>
 

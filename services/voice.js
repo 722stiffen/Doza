@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase';
+import { scrubJson } from '../lib/text';
 
 /**
  * Persist the raw transcript BEFORE parsing.
@@ -38,16 +39,16 @@ function looksLikeJson(value) {
  */
 function readableMessage(body) {
   if (typeof body === 'string') {
-    const text = body.trim();
+    const text = scrubJson(body);
     return text && !looksLikeJson(text) ? text.slice(0, 200) : null;
   }
   if (!body || typeof body !== 'object') return null;
 
   for (const key of ['error', 'message', 'detail', 'reason']) {
     const value = body[key];
-    if (typeof value === 'string' && value.trim() && !looksLikeJson(value)) {
-      return value.trim().slice(0, 200);
-    }
+    if (typeof value !== 'string' || !value.trim()) continue;
+    const text = scrubJson(value);
+    if (text && !looksLikeJson(text)) return text.slice(0, 200);
   }
   return null;
 }
@@ -71,12 +72,14 @@ async function describeFunctionError(error) {
     }
   }
 
-  const message = error instanceof Error ? error.message : String(error ?? '');
-  // Even the top-level message can be a JSON body on some transports.
-  if (looksLikeJson(message)) {
+  const raw = error instanceof Error ? error.message : String(error ?? '');
+  // The message can be a bare JSON body, or ordinary prose with a JSON blob
+  // embedded in it. Both must be stripped before reaching the user.
+  const message = scrubJson(raw);
+  if (!message || looksLikeJson(message)) {
     return new Error('Voice parsing failed. Please try again.');
   }
-  return error instanceof Error ? error : new Error(message || 'Voice parsing failed.');
+  return new Error(message.slice(0, 200));
 }
 
 /**

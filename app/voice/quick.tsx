@@ -12,6 +12,7 @@ import { useToast } from '../../providers/ToastProvider';
 import { insertVoiceInput, parseVoice, updateVoiceInputParsed } from '../../services/voice';
 import { saveAction } from '../../services/voiceActions';
 import { setVoiceSession } from '../../lib/voiceSession';
+import { sanitizeActions, scrubJson } from '../../lib/text';
 import { PREF_KEYS, getPrefs } from '../../lib/prefs';
 import {
   getSpeechPermission,
@@ -81,7 +82,7 @@ export default function QuickCapture() {
         return;
       }
 
-      const actions = Array.isArray(data?.actions) ? data.actions : [];
+      const actions = sanitizeActions(data?.actions);
       if (row?.id) await updateVoiceInputParsed(row.id, data);
 
       if (!actions.length) {
@@ -144,7 +145,7 @@ export default function QuickCapture() {
       onError: (speechError) => {
         controller.current = null;
         setStatus('idle');
-        setError(speechError.message);
+        setError(scrubJson(speechError.message) || 'That did not work. Try again.');
       },
     });
     setStatus('listening');

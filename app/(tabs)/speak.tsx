@@ -13,6 +13,7 @@ import {
   startSpeech,
 } from '../../lib/speech';
 import { setVoiceSession } from '../../lib/voiceSession';
+import { scrubJson } from '../../lib/text';
 import { colors, spacing } from '../../constants/theme';
 
 function toLocale(language) {
@@ -116,7 +117,8 @@ export default function Speak() {
         controller.current = null;
         aborted.current = false;
         setStatus('idle');
-        setError(speechError.message);
+        // The transcription error can carry a raw response body; never show it.
+        setError(scrubJson(speechError.message) || 'That did not work. Tap the mic and try again.');
       },
     });
   }, [onCaptureEnd]);
